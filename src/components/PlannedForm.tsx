@@ -63,12 +63,18 @@ export function PlannedForm({ categories, initial, onSubmit, onClose }: Props) {
         </div>
         <div className="grid grid-cols-2 gap-3 [&>*]:min-w-0">
           <div>
-            <label className="label" htmlFor="p-est">Valor estimado (R$)</label>
-            <input id="p-est" className="input" inputMode="decimal" value={estimated} onChange={(e) => setEstimated(e.target.value)} placeholder="0,00" />
+            <label className="label" htmlFor="p-est">Valor estimado</label>
+            <div className="relative">
+              <span aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 font-display text-lg text-ink-soft">R$</span>
+              <input id="p-est" className="input !py-3 !pl-11 font-display text-xl tabular-nums" inputMode="decimal" value={estimated} onChange={(e) => setEstimated(e.target.value)} placeholder="0,00" />
+            </div>
           </div>
           <div>
             <label className="label" htmlFor="p-max">Até (opcional)</label>
-            <input id="p-max" className="input" inputMode="decimal" value={max} onChange={(e) => setMax(e.target.value)} placeholder="Faixa de preço" />
+            <div className="relative">
+              <span aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 font-display text-lg text-ink-soft">R$</span>
+              <input id="p-max" className="input !py-3 !pl-11 font-display text-xl tabular-nums" inputMode="decimal" value={max} onChange={(e) => setMax(e.target.value)} placeholder="0,00" />
+            </div>
           </div>
         </div>
         <div className="grid grid-cols-2 gap-3 [&>*]:min-w-0">

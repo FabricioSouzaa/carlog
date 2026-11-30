@@ -66,6 +66,7 @@ Separa a natureza do gasto, independente da categoria:
 Gastos que ainda não aconteceram. Ex.: "trocar farol para LED, média R$ 400".
 Campos: descrição, categoria, tipo, **valor estimado** (ou faixa mín–máx), prioridade (baixa/média/alta), observações/link de referência, status (`planejado` | `realizado`).
 - Total estimado dos itens planejados
+- Visual como Gastos: total estimado no sky-card, itens numa lista com categoria colorida, prioridade e tipo à direita; "+ Planejar gasto" no topo (computador) ou flutuante (celular); no formulário o valor estimado vem em destaque.
 - Ação **"Marcar como realizado"**: converte o item em um gasto real, pré-preenchendo o formulário (o usuário informa o valor real e a data)
 
 ### 7. Landing e login (antes de entrar)
