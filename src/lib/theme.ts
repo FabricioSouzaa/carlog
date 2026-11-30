@@ -43,10 +43,14 @@ function paint(theme: Theme): void {
  * Liga o tema no <html> e acompanha o aparelho quando a escolha é "Sistema".
  * Devolve `set` (troca a escolha na hora) e `stop` (tira as classes: a landing e o login voltam a seguir só o sistema).
  */
-export function startTheme(initial: ThemeChoice = readThemeChoice()) {
+export function startTheme(initial: ThemeChoice = readThemeChoice(), onApply?: (theme: Theme) => void) {
   let choice = initial
   const mq = darkQuery()
-  const apply = () => paint(resolveTheme(choice, mq?.matches ?? false))
+  const apply = () => {
+    const theme = resolveTheme(choice, mq?.matches ?? false)
+    paint(theme)
+    onApply?.(theme)
+  }
   const onSystem = () => choice === 'system' && apply()
   mq?.addEventListener('change', onSystem)
   apply()
