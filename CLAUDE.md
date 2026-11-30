@@ -51,6 +51,7 @@ Separa a natureza do gasto, independente da categoria:
 - Lista de todos os gastos realizados, mais recentes primeiro
 - Filtros: categoria (múltipla), tipo, período (data inicial/final)
 - Total gasto reflete os filtros aplicados
+- A lista é agrupada por mês, com subtotal (`groupByMonth` em `lib/calc.ts`); cada gasto mostra data, categoria colorida (cor fixa pelo nome) e km acima do nome. Os filtros ficam recolhidos num botão no celular e sempre à vista no computador. O botão "+ Novo gasto" fica no topo no computador e flutuante no celular. No formulário o valor vem primeiro e em destaque.
 
 ### 5. Aba "Visão geral" (dashboard)
 - Total gasto no geral, no mês atual e no ano atual

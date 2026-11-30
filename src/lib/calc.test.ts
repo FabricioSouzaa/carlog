@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   costPerKm,
+  groupByMonth,
   filterExpenses,
   plannedTotals,
   sumAmounts,
@@ -96,4 +97,20 @@ describe('plannedTotals', () => {
     ])
     expect(r).toEqual({ min: 400, max: 450, count: 2 })
   })
+})
+
+describe('groupByMonth', () => {
+  it('agrupa por mês na ordem recebida e soma cada mês em centavos', () => {
+    const list = [
+      exp({ id: 'a', date: '2026-11-20', amount: 0.1 }),
+      exp({ id: 'b', date: '2026-11-02', amount: 0.2 }),
+      exp({ id: 'c', date: '2026-10-30', amount: 50 }),
+    ]
+    const g = groupByMonth(list)
+    expect(g.map((x) => x.month)).toEqual(['2026-11', '2026-10'])
+    expect(g[0].total).toBe(0.3) // 0,1 + 0,2 sem erro de ponto flutuante
+    expect(g[0].items.map((x) => x.id)).toEqual(['a', 'b'])
+    expect(g[1].total).toBe(50)
+  })
+  it('lista vazia dá nenhum grupo', () => expect(groupByMonth([])).toEqual([]))
 })

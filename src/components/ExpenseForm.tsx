@@ -114,26 +114,29 @@ export function ExpenseForm({ title, submitLabel = 'Salvar', categories, initial
     <Modal title={title} onClose={onClose}>
       <form onSubmit={handleSubmit} className="space-y-3">
         <div>
+          <label className="label" htmlFor="amount">Valor</label>
+          <div className="relative">
+            <span aria-hidden="true" className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 font-display text-xl text-ink-soft">R$</span>
+            <input id="amount" className="input !py-3 !pl-12 font-display text-2xl tabular-nums" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0,00" autoFocus />
+          </div>
+        </div>
+        <div>
           <label className="label" htmlFor="desc">Descrição</label>
-          <input id="desc" className="input" maxLength={DESCRIPTION_MAX} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Ex.: Troca de óleo" autoFocus />
+          <input id="desc" className="input" maxLength={DESCRIPTION_MAX} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Ex.: Troca de óleo" />
         </div>
         <div className="grid grid-cols-2 gap-3 [&>*]:min-w-0">
-          <div>
-            <label className="label" htmlFor="amount">Valor (R$)</label>
-            <input id="amount" className="input" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0,00" />
-          </div>
           <div>
             <label className="label" htmlFor="date">Data</label>
             <input id="date" type="date" className="input" value={date} onChange={(e) => setDate(e.target.value)} />
           </div>
-        </div>
-        <div>
-          <label className="label" htmlFor="cat">Categoria</label>
-          <select id="cat" className="input" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
-            {categories.map((c) => (
-              <option key={c.id} value={c.id}>{c.name}</option>
-            ))}
-          </select>
+          <div>
+            <label className="label" htmlFor="cat">Categoria</label>
+            <select id="cat" className="input" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
+              {categories.map((c) => (
+                <option key={c.id} value={c.id}>{c.name}</option>
+              ))}
+            </select>
+          </div>
         </div>
         <div>
           <span className="label">Tipo</span>
@@ -144,7 +147,7 @@ export function ExpenseForm({ title, submitLabel = 'Salvar', categories, initial
                 type="button"
                 onClick={() => setType(t)}
                 aria-pressed={type === t}
-                className={`rounded-lg border px-2 py-2 text-sm font-medium ${
+                className={`rounded-xl border px-2 py-2 text-sm font-medium ${
                   type === t
                     ? 'border-blue-600 bg-wash text-wash-ink'
                     : 'border-line-strong text-ink-soft'

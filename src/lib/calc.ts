@@ -103,3 +103,25 @@ export function plannedTotals(planned: PlannedExpense[]): { min: number; max: nu
     count: pending.length,
   }
 }
+
+export interface MonthGroup {
+  month: string // yyyy-mm
+  total: number
+  items: Expense[]
+}
+
+/** Agrupa gastos já ordenados (mais recentes primeiro) por mês, mantendo a ordem e somando cada mês. */
+export function groupByMonth(sorted: Expense[]): MonthGroup[] {
+  const groups: MonthGroup[] = []
+  for (const e of sorted) {
+    const month = e.date.slice(0, 7)
+    const last = groups[groups.length - 1]
+    if (last && last.month === month) {
+      last.items.push(e)
+      last.total = sumAmounts([last.total, e.amount])
+    } else {
+      groups.push({ month, total: e.amount, items: [e] })
+    }
+  }
+  return groups
+}
