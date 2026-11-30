@@ -3,6 +3,7 @@ import { CarsSection } from '../components/CarsSection'
 import { PasswordForm } from '../components/PasswordForm'
 import { Notice } from '../components/ui'
 import { validateBackup } from '../lib/backup'
+import { categoryColorClass } from '../lib/categoryColor'
 import { CATEGORY_NAME_MAX, MAX_BACKUP_BYTES } from '../lib/limits'
 import { clearMigratedCopy, hasMigratedCopy, loadLegacyData, markLegacyMigrated } from '../storage/legacy'
 import { supabase } from '../supabase'
@@ -110,8 +111,8 @@ export function Ajustes({ api, email, theme }: { api: DataApi; email: string; th
   }
 
   return (
-    <div className="space-y-4">
-      <h1 className="text-2xl font-bold">Ajustes</h1>
+    <div className="mx-auto max-w-3xl space-y-5">
+      <h1 className="font-display text-3xl">Ajustes</h1>
       {notice && <Notice tone={notice.error ? 'error' : 'ok'}>{notice.text}</Notice>}
 
       <section className="card space-y-3">
@@ -147,7 +148,10 @@ export function Ajustes({ api, email, theme }: { api: DataApi; email: string; th
                 </>
               ) : (
                 <>
-                  <span className="truncate">{c.name}</span>
+                  <span className={`${categoryColorClass(c.name)} flex min-w-0 items-center gap-2`}>
+                    <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full bg-(--cat-dot)" />
+                    <span className="truncate">{c.name}</span>
+                  </span>
                   <span className="flex shrink-0 gap-1">
                     <button type="button" className="btn-ghost" onClick={() => { setEditingId(c.id); setEditName(c.name) }}>Renomear</button>
                     {!c.isFallback && (
@@ -202,7 +206,7 @@ export function Ajustes({ api, email, theme }: { api: DataApi; email: string; th
           <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={(e) => e.target.files?.[0] && importJson(e.target.files[0])} />
         </div>
       </section>
-    
+
       <section className="card space-y-3">
         <h2 className="font-semibold">Conta</h2>
         <p className="muted">Conectado como {email}</p>
