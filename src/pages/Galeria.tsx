@@ -201,7 +201,7 @@ export function Galeria({ onBack }: { onBack: () => void }) {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold">Meu carro</h1>
+        <h1 className="font-display text-3xl">Meu carro</h1>
         <button type="button" className="btn-ghost" onClick={onBack}>← Voltar</button>
       </div>
 
