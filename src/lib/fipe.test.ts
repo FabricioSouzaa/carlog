@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isFipeCode, parseBrl, variation } from './fipe'
+import { isFipeCode, parseBrl, variation, withChange } from './fipe'
 
 describe('parseBrl', () => {
   it('lê valores em reais da FIPE', () => {
@@ -31,4 +31,12 @@ describe('isFipeCode', () => {
     expect(isFipeCode('')).toBe(false)
     expect(isFipeCode(5)).toBe(false)
   })
+})
+
+describe('withChange', () => {
+  it('mostra a mudança de cada mês em relação ao anterior', () => {
+    const r = withChange([{ month: 'a', price: 85179 }, { month: 'b', price: 84753 }, { month: 'c', price: 85386 }])
+    expect(r.map((p) => p.change)).toEqual([null, -426, 633])
+  })
+  it('lista vazia dá lista vazia', () => expect(withChange([])).toEqual([]))
 })

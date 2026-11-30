@@ -45,10 +45,60 @@ export const listModels = async (brand: string, s?: AbortSignal) => toOptions(aw
 export const listYears = async (brand: string, model: string, s?: AbortSignal) =>
   toOptions(await getJson(`/brands/${brand}/models/${model}/years`, s), 'name')
 
-export async function getQuote(link: Pick<FipeLink, 'brandId' | 'modelId' | 'yearId'>, signal?: AbortSignal): Promise<FipeQuote> {
-  const o = (await getJson(`/brands/${link.brandId}/models/${link.modelId}/years/${link.yearId}`, signal)) as Record<string, unknown>
+type Ids = Pick<FipeLink, 'brandId' | 'modelId' | 'yearId'>
+
+export async function getQuote(link: Ids, signal?: AbortSignal, reference?: string): Promise<FipeQuote> {
+  const query = reference ? `?reference=${reference}` : '' // código de mês (ver listReferences); só sai de isFipeCode
+  const o = (await getJson(`/brands/${link.brandId}/models/${link.modelId}/years/${link.yearId}${query}`, signal)) as Record<string, unknown>
   const price = parseBrl(o?.price)
   if (price === null || typeof o.referenceMonth !== 'string') throw new Error('FIPE_FORMAT')
   const label = [o.brand, o.model].filter((x): x is string => typeof x === 'string').join(' ')
   return { price, month: o.referenceMonth, label }
+}
+
+/** Meses publicados pela FIPE, do mais novo para o mais antigo (o `code` entra em `getQuote`). */
+export async function listReferences(signal?: AbortSignal): Promise<{ code: string }[]> {
+  const v = await getJson('/references', signal)
+  return (Array.isArray(v) ? v : []).flatMap((o) => (isFipeCode((o as { code?: unknown })?.code) ? [{ code: (o as { code: string }).code }] : []))
+}
+
+export interface FipePoint { month: string; price: number }
+
+/** Pontos do mais antigo para o mais novo, cada um com a mudança em relação ao anterior (o primeiro não tem). */
+export function withChange(points: FipePoint[]): (FipePoint & { change: number | null })[] {
+  return points.map((p, i) => ({ ...p, change: i === 0 ? null : Math.round((p.price - points[i - 1].price) * 100) / 100 }))
+}
+
+/** Quantos meses para trás o plano gratuito da FIPE entrega (o atual e mais dois; além disso a API exige assinatura). */
+export const FREE_HISTORY_MONTHS = 3
+
+const pastKey = (l: Ids, ref: string) => `carlog:fipe:${l.brandId}/${l.modelId}/${l.yearId}:${ref}`
+function readPast(key: string): FipePoint | null {
+  try {
+    const v = JSON.parse(localStorage.getItem(key) ?? 'null') as Partial<FipePoint> | null
+    return v && typeof v.month === 'string' && typeof v.price === 'number' && Number.isFinite(v.price) ? { month: v.month, price: v.price } : null
+  } catch {
+    return null
+  }
+}
+
+/** Os dois meses anteriores ao mais novo. Mês passado não muda: fica guardado neste aparelho e não é pedido de novo. */
+export async function getPastMonths(link: Ids, signal?: AbortSignal): Promise<FipePoint[]> {
+  const refs = (await listReferences(signal)).slice(1, FREE_HISTORY_MONTHS)
+  const found = await Promise.all(
+    refs.map(async ({ code }) => {
+      const key = pastKey(link, code)
+      const hit = readPast(key)
+      if (hit) return hit
+      try {
+        const q = await getQuote(link, signal, code)
+        const point = { month: q.month, price: q.price }
+        try { localStorage.setItem(key, JSON.stringify(point)) } catch { /* sem armazenamento: só não guarda */ }
+        return point
+      } catch {
+        return null // mês que a API não entrega: a lista só fica mais curta
+      }
+    }),
+  )
+  return found.filter((p): p is FipePoint => p !== null).reverse()
 }
