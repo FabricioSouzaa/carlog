@@ -2,6 +2,9 @@ import { lazy, Suspense, startTransition, useEffect, useState } from 'react'
 import { startupLink, supabaseConfigured } from './supabase'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { CarSwitcher } from './components/CarSwitcher'
+import { NavIcon } from './components/NavIcons'
+import { SideNav } from './components/SideNav'
+import { readMenuPinned, saveMenuPinned } from './lib/menu'
 import { Logo } from './components/Logo'
 import { APP_NAME } from './config'
 import { useSession } from './useSession'
@@ -56,10 +59,11 @@ function prefetchPages() {
 }
 
 const TABS = [
-  { id: 'visao', label: 'Visão geral', icon: '📊' },
-  { id: 'gastos', label: 'Gastos', icon: '🧾' },
-  { id: 'planejados', label: 'Planejados', icon: '🗓️' },
-  { id: 'ajustes', label: 'Ajustes', icon: '⚙️' },
+  { id: 'visao', label: 'Visão geral' },
+  { id: 'gastos', label: 'Gastos' },
+  { id: 'planejados', label: 'Planejados' },
+  { id: 'galeria', label: 'Fotos' },
+  { id: 'ajustes', label: 'Ajustes' },
 ] as const
 
 type TabId = (typeof TABS)[number]['id']
@@ -120,57 +124,59 @@ export default function App() {
 function Main({ email, userId }: { email: string; userId: string }) {
   const api = useData(userId)
   const theme = useTheme()
-  const [tab, setTabNow] = useState<TabId | 'galeria'>('visao')
+  const [tab, setTabNow] = useState<TabId>('visao')
   // em transição, a tela atual continua visível até o pedaço da aba nova chegar (sem piscar "Carregando…")
-  const setTab = (t: TabId | 'galeria') => startTransition(() => setTabNow(t))
+  const setTab = (t: string) => startTransition(() => setTabNow(t as TabId))
+  const [pinned, setPinned] = useState(readMenuPinned)
+  const togglePin = () => {
+    saveMenuPinned(!pinned)
+    setPinned(!pinned)
+  }
 
   useEffect(prefetchPages, [])
 
-  const logo = (cls: string) => (
-    <button
-      type="button"
-      onClick={() => setTab('galeria')}
-      aria-label={`${APP_NAME}: abrir fotos do carro`}
-      aria-current={tab === 'galeria' ? 'page' : undefined}
-      className={`${cls} items-center gap-2 rounded-xl px-1 py-1 font-display text-lg ${tab === 'galeria' ? 'text-wash-ink' : 'text-ink'}`}
-    >
-      <Logo size={30} />
-      {APP_NAME}
-    </button>
-  )
   const car = !api.loading && tab !== 'galeria' && <CarSwitcher cars={api.data.cars} activeId={api.activeCarId} onChange={api.setActiveCar} />
 
   return (
     <div className="min-h-dvh text-ink">
-      {/* no celular o topo leva o logo e o carro; as abas ficam na barra de baixo */}
+      <SideNav
+        tabs={TABS}
+        tab={tab}
+        onTab={setTab}
+        pinned={pinned}
+        onTogglePin={togglePin}
+        cars={tab === 'galeria' ? [] : api.data.cars} // a Galeria é da conta toda (não filtra por carro): sem seletor ali
+        activeCarId={api.activeCarId}
+        onCar={api.setActiveCar}
+        dark={theme.resolved === 'dark'}
+        onToggleTheme={theme.toggle}
+      />
+      {/* celular: o topo leva o logo e o carro, e as abas ficam na barra de baixo */}
       <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-line bg-bar/95 px-4 py-2 backdrop-blur md:hidden">
-        {logo('flex')}
+        <button type="button" onClick={() => setTab('visao')} aria-label={`${APP_NAME}: ir para a Visão geral`} className="flex items-center gap-2 rounded-xl px-1 py-1 font-display text-lg text-ink">
+          <Logo size={30} />
+          {APP_NAME}
+        </button>
         {car}
       </header>
-      <nav
-        aria-label="Navegação principal"
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-bar/95 backdrop-blur md:sticky md:top-0 md:bottom-auto md:border-t-0 md:border-b"
-      >
-        <div className="mx-auto flex max-w-5xl items-center justify-around gap-1 p-2 md:justify-start md:gap-2 md:px-8 md:py-3">
-          {logo('mr-4 hidden md:flex')}
+      <nav aria-label="Navegação principal" className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-bar/95 backdrop-blur md:hidden">
+        <div className="mx-auto flex max-w-xl items-center justify-around gap-1 p-2">
           {TABS.map((t) => (
             <button
               key={t.id}
               type="button"
               onClick={() => setTab(t.id)}
               aria-current={tab === t.id ? 'page' : undefined}
-              className={`flex flex-1 flex-col items-center gap-0.5 rounded-2xl px-2 py-2 text-xs md:flex-none md:flex-row md:gap-2 md:rounded-xl md:px-4 md:py-2 md:text-sm ${
-                tab === t.id ? 'bg-wash font-semibold text-wash-ink' : 'font-medium text-ink-soft hover:bg-track'
-              }`}
+              className={`flex flex-1 flex-col items-center gap-0.5 rounded-2xl px-1 py-2 text-[11px] ${tab === t.id ? 'bg-wash font-semibold text-wash-ink' : 'font-medium text-ink-soft hover:bg-track'}`}
             >
-              <span aria-hidden="true" className="text-lg md:text-base">{t.icon}</span>
+              <NavIcon name={t.id} className="h-5 w-5" />
               {t.label}
             </button>
           ))}
-          <span className="ml-auto hidden md:block">{car}</span>
         </div>
       </nav>
-      <main className="mx-auto max-w-5xl p-4 pb-40 md:px-8 md:py-8 md:pb-24">
+      {/* no computador o conteúdo deixa lugar para o menu fino (ou para o aberto, se estiver fixado) */}
+      <main className={`mx-auto max-w-6xl p-4 pb-40 transition-[padding] duration-200 motion-reduce:transition-none md:py-8 md:pr-10 md:pb-16 ${pinned ? 'md:pl-72' : 'md:pl-29'}`}>
         {api.error && (
           <div role="alert" className="mb-4 flex items-start justify-between gap-3 rounded-xl bg-red-50 p-3 text-sm text-red-800 night:bg-red-950 night:text-red-200">
             <span>{api.error}</span>
