@@ -6,9 +6,6 @@ Idioma: interface, textos e mensagens em **português (pt-BR)**. Valores em **R$
 
 ## Stack (padrão, pode ser trocada)
 
-- React + TypeScript + Vite
-- Estilo: Tailwind CSS
-- Gráficos: Recharts
 - Uso em **celular e computador**: o app é um **PWA** (instalável na tela inicial do celular) com layout responsivo.
 - Persistência e sincronização: **Supabase** (Postgres + login por e-mail, plano gratuito atende). Os dados ficam na nuvem e aparecem igual nos dois dispositivos. Login simples (e-mail + link mágico ou senha) só para proteger os dados, uso individual. Regras de acesso (RLS) garantem que cada usuário só vê os próprios dados. Chaves estrangeiras compostas `(user_id, id)` (gasto/planejado → categoria, planejado → gasto) impedem referenciar linhas de outro usuário, o que o RLS sozinho não cobre (a checagem de uma FK simples ignora o RLS). Senha mínima de 8 caracteres também no servidor (painel do Supabase: Authentication → Sign In / Providers → Email → Minimum password length), além da checagem do app em `lib/password.ts`. Ao trocar a senha, o app encerra as outras sessões (`signOut({ scope: 'others' })`); o painel também deve ter "Secure password change" ligado (Authentication → Sign In / Providers → Email), que exige login recente para trocar a senha (o app mostra "entre de novo" se o servidor pedir). A tela de nova senha só abre com o evento `PASSWORD_RECOVERY` da biblioteca (ouvido em `supabase.ts`), não por um `type=recovery` solto na URL. O login não confere tamanho de senha no cliente (quem decide é o servidor). Verificação em duas etapas (MFA) decidida como fora do escopo: o cadastro é fechado e o uso é individual.
 - **Vários veículos (issue #9, fase final):** o banco tem `cars` e `car_id` em gastos e planejados. Duas migrações: `2026-11-26_veiculos-expandir.sql` (criou `cars` e `car_id`, com um gatilho que preenchia o carro para o app antigo não quebrar) e `2026-11-28_veiculos-contrair.sql` (`car_id` obrigatório e gatilho `fill_car_id` removido: gasto sem carro é recusado; rodar só com o app novo no ar e recarregado nos aparelhos). O app usa carros (fases 2 e 3): `Car`/`carId` em `types.ts`, `cars` em `AppData`, CRUD em `storage/remote.ts`, regras puras em `lib/cars.ts`. `useData(userId)` guarda o carro ativo no `localStorage` do aparelho (uma chave por usuário) e entrega `data` já FILTRADO pelo carro ativo (gastos e planejados; categorias e lista de carros são da conta toda) e `allData` com tudo (backup, contagens por conta). Telas: seletor de carro no topo (só com 2+ carros, `CarSwitcher`) e Ajustes → Carros (`CarsSection`: criar, editar, remover). Gravações de carro entram numa fila em `useData` (gasto num carro novo espera o carro chegar ao banco). O backup aceita `cars` e `carId` opcionais, casando carros pelo nome na importação; o que vem sem carro cai no carro ativo. Pendências: mover lançamento entre carros, escolher o carro de destino ao importar. Categorias são da conta (valem para todos os carros); carro com dados não pode ser apagado (FK `no action`) e o último carro também não (gatilho `keep_last_car`, com trava).
@@ -70,62 +67,11 @@ Campos: descrição, categoria, tipo, **valor estimado** (ou faixa mín–máx),
 - Ação **"Marcar como realizado"**: converte o item em um gasto real, pré-preenchendo o formulário (o usuário informa o valor real e a data)
 
 ### 7. Landing e login (antes de entrar)
-Quem não tem sessão vê a **landing** (`src/pages/Landing.tsx`) e, ao clicar em "Entrar", o **login** (`src/pages/Login.tsx`).
-- **Landing, 5 seções:** (1) hero escuro em tela cheia com título, 3 checks e botões; (2) "Tudo em um só lugar": uma janela do app que CHEGA EMBAÇADA (com as abas foscas); um cursor de mouse (no celular, um toque) aparece, clica em "Visão geral", a janela entra em foco e o conteúdo acontece (blocos entram em sequência, barras crescem); depois ele clica nas outras abas (Gastos, Planejados, Ajustes), que acendem uma a uma, e no fim a janela embaça de novo e recomeça (loop). É animação por TEMPO, não presa à rolagem, e roda só enquanto a janela está na tela; clicar numa aba assume o controle (tudo nítido e aceso), há botão Pausar/Continuar, e com movimento reduzido nada embaça nem anda sozinho (`FeatureTabs`, telas em `AppScreens`, que são réplicas desenhadas em código e deixam as abas clicáveis por `TabsControlProvider`; no computador a réplica é desenhada em tamanho natural na largura disponível; abaixo de 600 px a janela vira um aparelho de celular, sem reduzir: barra de abas embaixo e telas compactas, modo `compact` de `FitScreen`); (3) "Menos de um minuto por gasto": uma demonstração que se preenche sozinha conforme a rolagem (formulário "Novo gasto" em 4 passos, Descreva, Tipo, Nota e Salve, com um cronômetro ao lado que corre com a rolagem e para no "Gasto salvo"; `FeatureDemo`, `DemoStopwatch`, cenas por `ramp` em `lib/wheel.ts`, tempo em `lib/stopwatch.ts`); (4) "Raio-X do seu carro": a tela de Visão geral aparece inteira como um quadro e uma câmera dá zoom em cada parte (totais e planejado pendente, gráfico do ano, categorias e tipos, últimos gastos); quando a câmera chega, a parte carrega e as outras apagam (`FeatureOverview`, conta da câmera em `lib/camera.ts`); (5) a última seção, "Pronto para testar o Carlog?" (`FinalCta`), que volta ao céu do começo e é o fim da página, com o botão grande do WhatsApp, "Já tenho conta" e o rodapé. As telas de exemplo são desenhadas em código com dados fictícios (`FeatureOverview.tsx` e `AppScreens.tsx`), sem Recharts.
-- **Pedir acesso:** o cadastro público fica desativado no Supabase; o botão "Solicitar acesso pelo WhatsApp" abre `wa.me` com mensagem pronta (número e texto em `src/config.ts`, público de propósito). A liberação do acesso é manual no Supabase.
-- **Carregamento por pedaços (code splitting):** `Landing`, `Login` e `ResetPassword` são `lazy` em `src/App.tsx` (cada um vira um arquivo à parte, protegido por `ErrorBoundary` e `Suspense`), como já eram as abas do app. Quem tem sessão nunca baixa a landing (o pedaço mais pesado, por causa das animações); quem está na landing baixa o login quando o navegador está ocioso (melhor esforço, não garantido: clicar antes mantém a landing na tela até o login chegar, por `startTransition`); o link de redefinição de senha já começa a baixar o pedaço dele na carga. Para o visitante da landing os bytes totais são os mesmos; o ganho é de quem já está logado. Para ver os tamanhos de cada pedaço, `npm run build`.
-- **Mapa da página:** uma "ruazinha" fixa na borda direita (`SectionRail`, conta em `railPosition` de `lib/scroll.ts`) com uma parada por seção (ids `inicio`, `tudo`, `cadastrar`, `raio-x`, `comecar`) e um carrinho (SVG em código) que desce por ela conforme a rolagem. No começo da página o carrinho e o rótulo "Você está aqui" pulsam (o rótulo não troca para "Início" ao começar a rolar; o nome só aparece com o mouse/foco no trilho); o nome da seção aparece por um instante quando a parada muda e, em todas, ao passar o mouse; clicar numa parada leva até a seção. Fundo escurecido e translúcido para valer nas seções claras e escuras; no celular a rua é mais estreita e sem nomes. Seção nova na landing = novo item em `STOPS` e `id` na seção. No pé do hero há um convite leve ("Role para ver como funciona" + seta, sem caixa).
-- **Animações ao rolar:** `Reveal`/`RevealItem` (IntersectionObserver, sem dependência) fazem os blocos entrarem em sequência; o título do hero é digitado (`Typewriter`) e, depois dele, as três frases sobem e cada check se desenha (`.check-*`); a saída do hero e as seções 3 e 4 (palco fixo) são ligadas à rolagem (a conta fica em `lib/wheel.ts` e `useWheel`; a do hero é CSS puro, com `animation-timeline: view()`, só onde há suporte); a seção 2 NÃO é ligada à rolagem, anda por tempo. Sempre respeitar `prefers-reduced-motion`.
-- **Login:** tela dividida (marca em gradiente + formulário); no celular a marca vira uma faixa no topo. "Esqueci minha senha" (botão que só aparece depois de errar a senha) usa o e-mail digitado e `resetPasswordForEmail`; a resposta é sempre a mesma exista a conta ou não, e o botão trava por 60 s depois de um envio (só na tela; o Supabase também limita no servidor). O link do e-mail leva à origem de onde foi pedido, se ela estiver em Redirect URLs; senão, ao Site URL (produção).
+Quem não tem sessão vê a **landing** (`src/pages/Landing.tsx`) e, ao clicar em "Entrar", o **login** (`src/pages/Login.tsx`). Os detalhes (as 5 seções, animações, mapa da página, pedir acesso, carregamento por pedaços e o login) estão na skill `landing` (`.claude/skills/landing/SKILL.md`), que carrega quando você mexe nesses arquivos.
 
 ## Modelo de dados
 
-> Vários veículos (#9): `Car` (`id`, `name`, `model?`, `year?`) e `carId` (obrigatório em `Expense` e `PlannedExpense`) já existem nos tipos, mas os trechos abaixo ainda não os mostram. As telas veem só o carro ativo (`data`); `allData` é a conta toda.
-
-```ts
-type ExpenseType = 'maintenance' | 'upgrade' | 'routine';
-
-interface Category { id: string; name: string; }
-
-interface Expense {
-  id: string;
-  description: string;
-  amount: number;        // em reais, 2 casas decimais
-  date: string;          // ISO yyyy-mm-dd
-  categoryId: string;
-  type: ExpenseType;
-  odometer?: number;     // km
-  notes?: string;
-  createdAt: string;
-}
-
-interface PlannedExpense {
-  id: string;
-  description: string;
-  estimatedAmount: number;
-  estimatedMax?: number; // se for faixa de preço
-  categoryId: string;
-  type: ExpenseType;
-  priority: 'low' | 'medium' | 'high';
-  notes?: string;
-  status: 'planned' | 'done';
-  expenseId?: string;    // preenchido ao virar gasto real
-}
-```
-
-## Estrutura sugerida
-
-```
-src/
-  components/    # cards, formulários, gráficos, Logo, Reveal, mocks da landing
-  pages/         # Landing, Login, Gastos, VisaoGeral, Planejados, Galeria, Ajustes
-  storage/       # única camada que fala com o Supabase (remote.ts), fotos (images.ts), backup/migração
-  lib/           # cálculos puros (totais, agrupamentos, filtros, geometria do logo, link do WhatsApp) + testes
-  config.ts      # nome do app, WhatsApp de acesso
-  types.ts
-design/          # arte-fonte do ícone e script que gera os SVGs
-public/          # ícones do PWA, favicon, fonte Space Grotesk
-```
+Os tipos (`Expense`, `PlannedExpense`, `Car`, `Category`, `AppData`) estão em `src/types.ts`. Valores em reais com 2 casas (somar em centavos), datas em ISO `yyyy-mm-dd`, `carId` obrigatório em gastos e planejados, e `PlannedExpense.expenseId` liga o planejado ao gasto criado ao "marcar como realizado".
 
 ## Convenções
 
@@ -136,16 +82,13 @@ public/          # ícones do PWA, favicon, fonte Space Grotesk
 - Layout responsivo, pensado primeiro para celular (o uso típico é registrar o gasto logo após pagar).
 - Não adicionar dependências sem necessidade; manter o projeto simples (por isso fonte hospedada em `public/`, animações em CSS/IntersectionObserver e logo desenhado em código).
 - Limites de tamanho (descrição 200, observações 2000, nome de categoria 100, 5 fotos por gasto) ficam em `src/lib/limits.ts` e são repetidos no banco (`check` em `schema.sql`; migração com `not valid`, que só vale para gravações novas). A importação de backup passa por `lib/backup.ts` (`validateBackup`: formato, tipos, tamanhos, mensagem em pt-BR com o número da linha) antes de qualquer envio.
+- Toda animação respeita `prefers-reduced-motion` (sem movimento próprio nesse caso).
 - Dados do usuário nunca são apagados sem confirmação. Incluir exportar/importar JSON como backup, mesmo com os dados na nuvem.
 - Chaves e URL do Supabase ficam em variáveis de ambiente (`.env.local`, fora do git). Só a chave pública (anon) vai para o front-end; nunca a `service_role`.
 
 ## Comandos
 
-Node instalado via Homebrew; se `node`/`npm` não forem encontrados no shell, usar `export PATH="/opt/homebrew/bin:$PATH"`.
-- `npm run dev`: servidor de desenvolvimento
-- `npm run build`: build de produção (checagem de tipos + PWA)
-- `npm test`: testes (Vitest)
-- `npm run lint`: lint (oxlint)
+Node instalado via Homebrew; se `node`/`npm` não forem encontrados no shell, usar `export PATH="/opt/homebrew/bin:$PATH"`. Os scripts (`dev`, `build`, `test`, `lint`) estão no `package.json`; `npm run build` também checa os tipos e gera o PWA.
 
 ## Fora do escopo (por enquanto)
 
