@@ -24,12 +24,12 @@ interface Props {
 const item = 'flex h-11 w-full items-center gap-4 rounded-2xl px-[15px] text-sm whitespace-nowrap'
 
 /**
- * Menu lateral do computador. Fino (só ícones) por padrão; ao passar o mouse ou focar com o teclado ele abre POR CIMA do
+ * Menu lateral do computador. Fino (só ícones) por padrão; ao passar o mouse ou navegar nele com o teclado ele abre POR CIMA do
  * conteúdo, sem empurrar a tela; o alfinete deixa ele aberto e o conteúdo se ajusta. No celular não existe: ali vale a barra de baixo.
  */
 export function SideNav({ tabs, tab, onTab, pinned, onTogglePin, cars, activeCarId, onCar, dark, onToggleTheme }: Props) {
-  const label = pinned ? 'opacity-100' : 'opacity-0 transition-opacity group-hover/side:opacity-100 group-focus-within/side:opacity-100 motion-reduce:transition-none'
-  const width = pinned ? 'w-62' : 'w-19 hover:w-62 hover:shadow-2xl focus-within:w-62 focus-within:shadow-2xl'
+  const label = pinned ? 'opacity-100' : 'opacity-0 transition-opacity group-hover/side:opacity-100 group-has-[:focus-visible]/side:opacity-100 motion-reduce:transition-none'
+  const width = pinned ? 'w-62' : 'w-19 hover:w-62 hover:shadow-2xl has-[:focus-visible]:w-62 has-[:focus-visible]:shadow-2xl'
   const active = cars.find((c) => c.id === activeCarId)
 
   return (
@@ -77,7 +77,7 @@ export function SideNav({ tabs, tab, onTab, pinned, onTogglePin, cars, activeCar
                 id="side-car"
                 value={active.id}
                 onChange={(e) => onCar(e.target.value)}
-                className={`absolute inset-0 w-full cursor-pointer appearance-none truncate bg-transparent pr-8 pl-[52px] text-[13px] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60 ${pinned ? 'text-ink' : 'text-transparent group-hover/side:text-ink group-focus-within/side:text-ink'}`}
+                className={`absolute inset-0 w-full cursor-pointer appearance-none truncate bg-transparent pr-8 pl-[52px] text-[13px] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60 ${pinned ? 'text-ink' : 'text-transparent group-hover/side:text-ink group-has-[:focus-visible]/side:text-ink'}`}
               >
                 {cars.map((c) => (
                   <option key={c.id} value={c.id} className="text-ink">
