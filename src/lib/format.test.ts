@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addDaysISO, addMonthsISO } from './format'
+import { addDaysISO, addMonthsISO, formatMonthLong } from './format'
 
 describe('addDaysISO', () => {
   it('soma e subtrai dias, inclusive virando mês e ano', () => {
@@ -19,5 +19,12 @@ describe('addMonthsISO', () => {
     expect(addMonthsISO('2026-10', -11)).toBe('2025-11')
     expect(addMonthsISO('2026-01', -1)).toBe('2025-12')
     expect(addMonthsISO('2026-11', 2)).toBe('2027-01')
+  })
+})
+
+describe('formatMonthLong', () => {
+  it('mês por extenso com inicial maiúscula', () => {
+    expect(formatMonthLong('2026-11')).toBe('Novembro de 2026')
+    expect(formatMonthLong('2026-03')).toBe('Março de 2026')
   })
 })

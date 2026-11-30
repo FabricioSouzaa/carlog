@@ -1,6 +1,7 @@
 const currency = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
 const number = new Intl.NumberFormat('pt-BR')
 const monthFmt = new Intl.DateTimeFormat('pt-BR', { month: 'short', year: '2-digit', timeZone: 'UTC' })
+const monthLongFmt = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric', timeZone: 'UTC' })
 
 export const formatCurrency = (value: number) => currency.format(value)
 export const formatKm = (km: number) => `${number.format(km)} km`
@@ -15,6 +16,13 @@ export function formatDate(iso: string): string {
 export function formatMonth(ym: string): string {
   const [y, m] = ym.split('-').map(Number)
   return monthFmt.format(new Date(Date.UTC(y, m - 1, 1))).replace(' de ', '/')
+}
+
+/** yyyy-mm -> "Novembro de 2026" */
+export function formatMonthLong(ym: string): string {
+  const [y, m] = ym.split('-').map(Number)
+  const text = monthLongFmt.format(new Date(Date.UTC(y, m - 1, 1)))
+  return text.charAt(0).toUpperCase() + text.slice(1)
 }
 
 /** Data de hoje no fuso local, formato yyyy-mm-dd */
