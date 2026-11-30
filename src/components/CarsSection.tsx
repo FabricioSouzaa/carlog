@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { deleteCarBlocker } from '../lib/cars'
 import { CAR_NAME_MAX } from '../lib/limits'
-import type { Car } from '../types'
+import { formatCurrency } from '../lib/format'
+import type { Car, FipeLink } from '../types'
+import { FipePicker } from './FipePicker'
 import type { DataApi } from '../useData'
 
 const MIN_YEAR = 1900
@@ -31,6 +33,7 @@ export function CarsSection({ api, onMessage }: { api: DataApi; onMessage: (text
   const [adding, setAdding] = useState<Draft>(EMPTY)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editing, setEditing] = useState<Draft>(EMPTY)
+  const [linking, setLinking] = useState<Car | null>(null) // carro cujo vínculo com a FIPE está sendo escolhido
 
   /** Confere o rascunho; devolve os dados prontos ou mostra o problema. */
   function parse(d: Draft, exceptId?: string): Omit<Car, 'id'> | null {
@@ -55,8 +58,13 @@ export function CarsSection({ api, onMessage }: { api: DataApi; onMessage: (text
   function save(id: string) {
     const input = parse(editing, id)
     if (!input) return
-    api.updateCar(id, input)
+    api.updateCar(id, { ...input, fipe: cars.find((c) => c.id === id)?.fipe }) // editar nome/modelo/ano não solta o vínculo
     setEditingId(null)
+    onMessage('')
+  }
+
+  function setFipe(c: Car, fipe: FipeLink | undefined) {
+    api.updateCar(c.id, { name: c.name, model: c.model, year: c.year, fipe })
     onMessage('')
   }
 
@@ -91,8 +99,14 @@ export function CarsSection({ api, onMessage }: { api: DataApi; onMessage: (text
                     {c.id === api.activeCarId && cars.length > 1 && <span className="ml-2 text-xs muted">(em uso)</span>}
                   </span>
                   {(c.model || c.year) && <span className="block truncate text-sm muted">{[c.model, c.year].filter(Boolean).join(' · ')}</span>}
+                  {c.fipe && <span className="block truncate text-xs muted">FIPE: {c.fipe.label} · {formatCurrency(c.fipe.basePrice)} em {c.fipe.baseMonth}</span>}
                 </span>
                 <span className="flex shrink-0 gap-1">
+                  {c.fipe ? (
+                    <button type="button" className="btn-ghost" onClick={() => window.confirm(`Desvincular "${c.name}" da tabela FIPE? O valor guardado some; os gastos não mudam.`) && setFipe(c, undefined)}>Desvincular FIPE</button>
+                  ) : (
+                    <button type="button" className="btn-ghost" onClick={() => setLinking(c)}>Vincular à FIPE</button>
+                  )}
                   <button type="button" className="btn-ghost" onClick={() => { setEditingId(c.id); setEditing(toDraft(c)) }}>Editar</button>
                   {cars.length > 1 && <button type="button" className="btn-danger" onClick={() => remove(c)}>Remover</button>}
                 </span>
@@ -105,6 +119,7 @@ export function CarsSection({ api, onMessage }: { api: DataApi; onMessage: (text
         <CarFields draft={adding} onChange={setAdding} onEnter={add} />
         <button type="button" className="btn-primary" onClick={add}>Adicionar carro</button>
       </div>
+      {linking && <FipePicker onPick={(fipe) => setFipe(linking, fipe)} onClose={() => setLinking(null)} />}
     </section>
   )
 }

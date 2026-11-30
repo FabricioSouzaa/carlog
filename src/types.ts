@@ -1,11 +1,22 @@
 export type ExpenseType = 'maintenance' | 'upgrade' | 'routine'
 export type Priority = 'low' | 'medium' | 'high'
 
+/** Ligação do carro com a tabela FIPE: códigos da API e o valor na hora de vincular (base da variação). */
+export interface FipeLink {
+  brandId: string
+  modelId: string
+  yearId: string // ex.: "2014-3" (ano-combustível)
+  label: string // ex.: "Honda Civic EXL 2.0"
+  basePrice: number
+  baseMonth: string // ex.: "novembro de 2026"
+}
+
 export interface Car {
   id: string
   name: string
   model?: string
   year?: number
+  fipe?: FipeLink
 }
 
 export interface Category {

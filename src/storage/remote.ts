@@ -1,6 +1,7 @@
 import { supabase } from '../supabase'
 import type { AppData, Car, Category, Expense, PlannedExpense } from '../types'
 import {
+  CAR_COLUMNS,
   carFromRow,
   carToRow,
   categoryFromRow,
@@ -24,7 +25,7 @@ function check<T>(res: { data: T | null; error: { message: string; code?: string
 
 export async function fetchAll(): Promise<AppData> {
   const [cars, cats, exps, plans] = await Promise.all([
-    supabase.from('cars').select('id,name,model,year').order('created_at').order('id'),
+    supabase.from('cars').select(CAR_COLUMNS).order('created_at').order('id'),
     supabase.from('categories').select('id,name,is_fallback').order('created_at'),
     supabase.from('expenses').select('*').order('created_at'),
     supabase.from('planned_expenses').select('*').order('created_at'),

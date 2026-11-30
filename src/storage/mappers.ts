@@ -2,7 +2,11 @@ import type { Car, Category, Expense, PlannedExpense } from '../types'
 
 // Conversão entre as linhas do banco (snake_case) e os tipos do app.
 
-export interface CarRow { id: string; name: string; model: string | null; year: number | null }
+export interface CarRow {
+  id: string; name: string; model: string | null; year: number | null
+  fipe_brand_id: string | null; fipe_model_id: string | null; fipe_year_id: string | null
+  fipe_label: string | null; fipe_base_price: number | null; fipe_base_month: string | null
+}
 export interface CategoryRow { id: string; name: string; is_fallback: boolean }
 export interface ExpenseRow {
   id: string; description: string; amount: number; date: string; category_id: string; car_id: string
@@ -15,8 +19,31 @@ export interface PlannedRow {
   notes: string | null; status: PlannedExpense['status']; expense_id: string | null
 }
 
-export const carFromRow = (r: CarRow): Car => ({ id: r.id, name: r.name, model: r.model ?? undefined, year: r.year ?? undefined })
-export const carToRow = (c: Car) => ({ id: c.id, name: c.name, model: c.model ?? null, year: c.year ?? null })
+export const CAR_COLUMNS =
+  'id,name,model,year,fipe_brand_id,fipe_model_id,fipe_year_id,fipe_label,fipe_base_price,fipe_base_month'
+
+export const carFromRow = (r: CarRow): Car => ({
+  id: r.id,
+  name: r.name,
+  model: r.model ?? undefined,
+  year: r.year ?? undefined,
+  fipe:
+    r.fipe_brand_id && r.fipe_model_id && r.fipe_year_id && r.fipe_label && r.fipe_base_price != null && r.fipe_base_month
+      ? { brandId: r.fipe_brand_id, modelId: r.fipe_model_id, yearId: r.fipe_year_id, label: r.fipe_label, basePrice: Number(r.fipe_base_price), baseMonth: r.fipe_base_month }
+      : undefined,
+})
+export const carToRow = (c: Car) => ({
+  id: c.id,
+  name: c.name,
+  model: c.model ?? null,
+  year: c.year ?? null,
+  fipe_brand_id: c.fipe?.brandId ?? null,
+  fipe_model_id: c.fipe?.modelId ?? null,
+  fipe_year_id: c.fipe?.yearId ?? null,
+  fipe_label: c.fipe?.label ?? null,
+  fipe_base_price: c.fipe?.basePrice ?? null,
+  fipe_base_month: c.fipe?.baseMonth ?? null,
+})
 
 export const categoryFromRow = (r: CategoryRow): Category => ({ id: r.id, name: r.name, isFallback: r.is_fallback || undefined })
 

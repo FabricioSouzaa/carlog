@@ -4,6 +4,7 @@ export const DESCRIPTION_MAX = 200
 export const NOTES_MAX = 2000
 export const CATEGORY_NAME_MAX = 100
 export const CAR_NAME_MAX = 100 // nome e modelo do carro
+export const FIPE_TEXT_MAX = 200 // descrição e mês de referência da FIPE
 export const MAX_ATTACHMENTS = 5 // fotos por gasto
 
 // só na importação de backup
