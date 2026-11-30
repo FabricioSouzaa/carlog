@@ -3,6 +3,7 @@ import { ExpenseForm } from '../components/ExpenseForm'
 import { PlannedForm } from '../components/PlannedForm'
 import { EmptyState, Fab, TypeBadge } from '../components/ui'
 import { plannedTotals } from '../lib/calc'
+import { categoryColorClass } from '../lib/categoryColor'
 import { formatCurrency } from '../lib/format'
 import { safeHttpUrl } from '../lib/url'
 import type { DataApi } from '../useData'
@@ -44,64 +45,77 @@ export function Planejados({ api }: { api: DataApi }) {
   }
 
   return (
-    <div className="space-y-4">
-      <h1 className="text-2xl font-bold">Planejados</h1>
-
-      <div className="card">
-        <p className="muted">Total estimado ({totals.count} {totals.count === 1 ? 'item' : 'itens'})</p>
-        <p className="text-3xl font-bold tabular-nums">
-          {formatCurrency(totals.min)}
-          {totals.max > totals.min && <span className="text-xl font-semibold text-ink-soft"> até {formatCurrency(totals.max)}</span>}
-        </p>
+    <div className="space-y-5">
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="font-display text-3xl">Planejados</h1>
+        <button type="button" className="btn-primary hidden px-5 py-2.5 md:inline-flex" onClick={() => setEditing('new')}>+ Planejar gasto</button>
       </div>
+
+      <section aria-label="Total estimado" className="sky-card rounded-3xl p-5 text-white sm:p-8">
+        <p className="text-xs font-semibold tracking-[0.08em] text-blue-300">TOTAL ESTIMADO</p>
+        <p className="my-1 font-display text-[clamp(2rem,10vw,3.5rem)] leading-tight whitespace-nowrap tabular-nums">
+          {formatCurrency(totals.min)}
+        </p>
+        <p className="text-sm text-blue-200">
+          {totals.count} {totals.count === 1 ? 'item planejado' : 'itens planejados'}
+          {totals.max > totals.min && <> · pode chegar a {formatCurrency(totals.max)}</>}
+        </p>
+      </section>
 
       {pending.length === 0 ? (
         <EmptyState>Nada planejado. Anote aqui o que você quer fazer no carro e quanto deve custar.</EmptyState>
       ) : (
-        <div className="space-y-3">
-          {pending.map((p) => (
-            <article key={p.id} className="card">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <h3 className="font-semibold">{p.description}</h3>
-                  <p className="muted">{categoryName(p.categoryId)}</p>
+        <section aria-label="Itens planejados" className="card !py-2">
+          <div className="divide-y divide-rule">
+            {pending.map((p) => (
+              <article key={p.id} className="py-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className={`${categoryColorClass(categoryName(p.categoryId))} flex flex-wrap items-center gap-x-1.5 text-xs`}>
+                      <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-(--cat-dot)" />
+                      <span className="font-medium text-(--cat-ink)">{categoryName(p.categoryId)}</span>
+                    </p>
+                    <h3 className="font-semibold">{p.description}</h3>
+                  </div>
+                  <div className="flex shrink-0 flex-col items-end gap-1">
+                    <p className="font-semibold tabular-nums">{estimate(p)}</p>
+                    <div className="flex items-center gap-1.5">
+                      <TypeBadge type={p.type} />
+                      <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${PRIORITY_STYLE[p.priority]}`}>
+                        {PRIORITY_LABEL[p.priority]}
+                      </span>
+                    </div>
+                  </div>
                 </div>
-                <p className="shrink-0 text-right font-bold tabular-nums">{estimate(p)}</p>
-              </div>
-              {p.notes && <Notes text={p.notes} />}
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <TypeBadge type={p.type} />
-                  <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${PRIORITY_STYLE[p.priority]}`}>
-                    Prioridade {PRIORITY_LABEL[p.priority].toLowerCase()}
-                  </span>
+                {p.notes && <Notes text={p.notes} />}
+                <div className="mt-3 flex flex-wrap items-center justify-end gap-1">
+                  <button type="button" className="btn-primary !px-3 !py-1.5 text-sm" onClick={() => setCompleting(p)}>Marcar como realizado</button>
+                  <button type="button" className="btn-ghost !px-2 !py-1 text-xs" onClick={() => setEditing(p)}>Editar</button>
+                  <button type="button" className="btn-danger !px-2 !py-1 text-xs" onClick={() => handleDelete(p)}>Excluir</button>
                 </div>
-                <div className="flex flex-wrap gap-1">
-                  <button type="button" className="btn-primary" onClick={() => setCompleting(p)}>Marcar como realizado</button>
-                  <button type="button" className="btn-ghost" onClick={() => setEditing(p)}>Editar</button>
-                  <button type="button" className="btn-danger" onClick={() => handleDelete(p)}>Excluir</button>
-                </div>
-              </div>
-            </article>
-          ))}
-        </div>
+              </article>
+            ))}
+          </div>
+        </section>
       )}
 
       {done.length > 0 && (
         <details className="card">
           <summary className="cursor-pointer font-medium">Realizados ({done.length})</summary>
-          <ul className="mt-3 space-y-2">
+          <ul className="mt-3 divide-y divide-rule">
             {done.map((p) => (
-              <li key={p.id} className="flex items-center justify-between gap-3 text-sm">
+              <li key={p.id} className="flex items-center justify-between gap-3 py-2 text-sm">
                 <span className="truncate text-ink-soft line-through">{p.description}</span>
-                <button type="button" className="btn-danger" onClick={() => handleDelete(p)}>Excluir</button>
+                <button type="button" className="btn-danger !px-2 !py-1 text-xs" onClick={() => handleDelete(p)}>Excluir</button>
               </li>
             ))}
           </ul>
         </details>
       )}
 
-      <Fab onClick={() => setEditing('new')}>+ Planejar gasto</Fab>
+      <div className="md:hidden">
+        <Fab onClick={() => setEditing('new')}>+ Planejar gasto</Fab>
+      </div>
 
       {editing && (
         <PlannedForm
