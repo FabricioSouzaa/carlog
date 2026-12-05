@@ -86,3 +86,17 @@ describe('validateBackup', () => {
     expect(error(backup({ planned: [planned({ carId: '' })] }))).toMatch(/Planejado 1: carro inválido/)
   })
 })
+
+describe('validateBackup: carro com FIPE', () => {
+  const fipe = { brandId: '25', modelId: '4828', yearId: '2014-3', label: 'Honda Civic', basePrice: 70000, baseMonth: 'novembro de 2026' }
+  const car = (over: Record<string, unknown> = {}) => ({ id: 'k1', name: 'Civic', fipe, ...over })
+  it('aceita o vínculo válido', () => expect(validateBackup(backup({ cars: [car()] })).ok).toBe(true))
+  it('recusa código que não é seguro para a URL', () => {
+    expect(error(backup({ cars: [car({ fipe: { ...fipe, modelId: '../x' } })] }))).toMatch(/códigos da FIPE/)
+  })
+  it('recusa valor inválido e texto grande demais', () => {
+    expect(error(backup({ cars: [car({ fipe: { ...fipe, basePrice: -1 } })] }))).toMatch(/valor da FIPE/)
+    expect(error(backup({ cars: [car({ fipe: { ...fipe, label: 'x'.repeat(201) } })] }))).toMatch(/texto da FIPE/)
+  })
+})
+

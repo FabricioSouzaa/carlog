@@ -31,9 +31,22 @@ create table public.cars (
   name text not null check (length(trim(name)) > 0),
   model text,
   year integer check (year between 1900 and 2100),
+  -- vínculo com a tabela FIPE (tudo ou nada; ver migrations/2026-11-30_carro-fipe.sql)
+  fipe_brand_id text,
+  fipe_model_id text,
+  fipe_year_id text,
+  fipe_label text,
+  fipe_base_price numeric(12,2),
+  fipe_base_month text,
   created_at timestamptz not null default now(),
   constraint cars_name_len check (char_length(name) <= 100),
-  constraint cars_model_len check (char_length(model) <= 100)
+  constraint cars_model_len check (char_length(model) <= 100),
+  constraint cars_fipe_all_or_none check (
+    (fipe_brand_id is null and fipe_model_id is null and fipe_year_id is null and fipe_label is null and fipe_base_price is null and fipe_base_month is null)
+    or (fipe_brand_id is not null and fipe_model_id is not null and fipe_year_id is not null and fipe_label is not null and fipe_base_price is not null and fipe_base_month is not null)),
+  constraint cars_fipe_codes check (fipe_brand_id ~ '^[0-9A-Za-z-]{1,20}$' and fipe_model_id ~ '^[0-9A-Za-z-]{1,20}$' and fipe_year_id ~ '^[0-9A-Za-z-]{1,20}$'),
+  constraint cars_fipe_text_len check (char_length(fipe_label) <= 200 and char_length(fipe_base_month) <= 200),
+  constraint cars_fipe_price check (fipe_base_price >= 0)
 );
 create unique index cars_user_name_idx on public.cars (user_id, lower(name));
 -- alvo das chaves compostas (gastos e planejados → carro; ver migrations/2026-11-26_veiculos-expandir.sql e 2026-11-28_veiculos-contrair.sql)

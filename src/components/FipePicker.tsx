@@ -1,0 +1,94 @@
+import { useEffect, useState } from 'react'
+import { getQuote, listBrands, listModels, listYears, type FipeOption } from '../lib/fipe'
+import type { FipeLink } from '../types'
+import { Modal } from './ui'
+
+/** Pede um tipo de lista (marcas, modelos ou anos) à FIPE e guarda o resultado; trata falha e troca de escolha. */
+function useOptions(key: string | null, load: (s: AbortSignal) => Promise<FipeOption[]>) {
+  const [state, setState] = useState<{ items: FipeOption[]; loading: boolean; failed: boolean }>({ items: [], loading: false, failed: false })
+  useEffect(() => {
+    if (key === null) return setState({ items: [], loading: false, failed: false })
+    const ctl = new AbortController()
+    setState({ items: [], loading: true, failed: false })
+    load(ctl.signal)
+      .then((items) => !ctl.signal.aborted && setState({ items, loading: false, failed: false }))
+      .catch(() => !ctl.signal.aborted && setState({ items: [], loading: false, failed: true }))
+    return () => ctl.abort()
+    // `key` identifica o pedido; `load` muda a cada render e não deve disparar de novo
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key])
+  return state
+}
+
+/** Escolha em cascata marca → modelo → ano; ao confirmar, busca o valor atual e devolve o vínculo pronto. */
+export function FipePicker({ onPick, onClose }: { onPick: (link: FipeLink) => void; onClose: () => void }) {
+  const [brand, setBrand] = useState('')
+  const [model, setModel] = useState('')
+  const [year, setYear] = useState('')
+  const [filter, setFilter] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+
+  const brands = useOptions('brands', (s) => listBrands(s))
+  const models = useOptions(brand ? `m:${brand}` : null, (s) => listModels(brand, s))
+  const years = useOptions(brand && model ? `y:${brand}:${model}` : null, (s) => listYears(brand, model, s))
+  const shownModels = filter.trim()
+    ? models.items.filter((m) => m.name.toLowerCase().includes(filter.trim().toLowerCase()))
+    : models.items
+  const failed = brands.failed || models.failed || years.failed
+
+  async function confirm() {
+    if (!brand || !model || !year || saving) return
+    setSaving(true)
+    setError('')
+    try {
+      const q = await getQuote({ brandId: brand, modelId: model, yearId: year })
+      onPick({ brandId: brand, modelId: model, yearId: year, label: q.label, basePrice: q.price, baseMonth: q.month })
+      onClose()
+    } catch {
+      setError('Não foi possível consultar o valor agora. Tente de novo em instantes.')
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Modal title="Vincular à tabela FIPE" onClose={onClose}>
+      <div className="space-y-3">
+        <p className="muted">Escolha o carro como aparece na FIPE. O app guarda só os códigos e o valor de hoje, para mostrar quanto o carro valorizou ou desvalorizou.</p>
+        <div>
+          <label className="label" htmlFor="fipe-brand">Marca</label>
+          <select id="fipe-brand" className="input" value={brand} disabled={brands.loading} onChange={(e) => { setBrand(e.target.value); setModel(''); setYear(''); setFilter('') }}>
+            <option value="">{brands.loading ? 'Carregando…' : 'Selecione'}</option>
+            {brands.items.map((b) => <option key={b.code} value={b.code}>{b.name}</option>)}
+          </select>
+        </div>
+        <div>
+          <label className="label" htmlFor="fipe-model">Modelo</label>
+          {models.items.length > 30 && (
+            <input className="input mb-2" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filtrar modelos (ex.: civic)" aria-label="Filtrar modelos" />
+          )}
+          <select id="fipe-model" className="input" value={model} disabled={!brand || models.loading} onChange={(e) => { setModel(e.target.value); setYear('') }}>
+            <option value="">{models.loading ? 'Carregando…' : 'Selecione'}</option>
+            {shownModels.map((m) => <option key={m.code} value={m.code}>{m.name}</option>)}
+          </select>
+        </div>
+        <div>
+          <label className="label" htmlFor="fipe-year">Ano</label>
+          <select id="fipe-year" className="input" value={year} disabled={!model || years.loading} onChange={(e) => setYear(e.target.value)}>
+            <option value="">{years.loading ? 'Carregando…' : 'Selecione'}</option>
+            {years.items.map((y) => <option key={y.code} value={y.code}>{y.name}</option>)}
+          </select>
+        </div>
+        {(failed || error) && (
+          <p role="alert" className="text-sm text-red-600 night:text-red-400">
+            {error || 'A tabela FIPE não respondeu agora. Feche e tente de novo em instantes.'}
+          </p>
+        )}
+        <div className="flex justify-end gap-2 pt-1">
+          <button type="button" className="btn-ghost" onClick={onClose}>Cancelar</button>
+          <button type="button" className="btn-primary" onClick={() => void confirm()} disabled={!year || saving}>{saving ? 'Consultando…' : 'Vincular'}</button>
+        </div>
+      </div>
+    </Modal>
+  )
+}

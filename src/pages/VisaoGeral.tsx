@@ -1,6 +1,7 @@
 import { lazy, Suspense, useMemo, type ReactNode } from 'react'
 import { CategoryBars, TypeStack } from '../components/Charts'
 import { ErrorBoundary } from '../components/ErrorBoundary'
+import { FipeCard } from '../components/FipeCard'
 import { EmptyState } from '../components/ui'
 import { categoryColorClass } from '../lib/categoryColor'
 import {
@@ -65,7 +66,8 @@ export function VisaoGeral({ api }: { api: DataApi }) {
     [expenses, categories, planned, today],
   )
 
-  const activeCarName = api.data.cars.find((c) => c.id === api.activeCarId)?.name ?? ''
+  const activeCar = api.data.cars.find((c) => c.id === api.activeCarId)
+  const activeCarName = activeCar?.name ?? ''
   const categoryName = (id: string) => categories.find((c) => c.id === id)?.name ?? 'Sem categoria'
   const plannedHint =
     stats.planned.max > stats.planned.min ? `até ${formatCurrency(stats.planned.max)}` : `${stats.planned.count} ${stats.planned.count === 1 ? 'item' : 'itens'}`
@@ -89,6 +91,8 @@ export function VisaoGeral({ api }: { api: DataApi }) {
           <HeroStat label="Planejado" value={formatCurrency(stats.planned.min)} hint={plannedHint} />
         </div>
       </section>
+
+      <FipeCard carName={activeCarName} fipe={activeCar?.fipe} />
 
       {expenses.length === 0 ? (
         <EmptyState>Registre seu primeiro gasto na aba “Gastos” para ver os gráficos aqui.</EmptyState>
