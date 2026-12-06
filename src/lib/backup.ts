@@ -1,6 +1,8 @@
 import type { BackupData } from '../types'
+import { isFipeCode } from './fipe'
 import {
   CAR_NAME_MAX,
+  FIPE_TEXT_MAX,
   CATEGORY_NAME_MAX,
   DESCRIPTION_MAX,
   MAX_ATTACHMENTS,
@@ -100,6 +102,13 @@ function carProblem(c: unknown): string | null {
   if (name) return name
   if (!absent(c.model) && (typeof c.model !== 'string' || len(c.model) > CAR_NAME_MAX)) return `modelo com mais de ${CAR_NAME_MAX} caracteres`
   if (!absent(c.year) && !(Number.isInteger(c.year) && (c.year as number) >= 1900 && (c.year as number) <= 2100)) return 'ano inválido'
+  if (!absent(c.fipe)) {
+    const f = c.fipe
+    if (!isObj(f)) return 'FIPE inválida'
+    if (![f.brandId, f.modelId, f.yearId].every(isFipeCode)) return 'códigos da FIPE inválidos'
+    if (typeof f.label !== 'string' || !f.label.trim() || len(f.label) > FIPE_TEXT_MAX || typeof f.baseMonth !== 'string' || !f.baseMonth.trim() || len(f.baseMonth) > FIPE_TEXT_MAX) return 'texto da FIPE inválido'
+    if (typeof f.basePrice !== 'number' || !Number.isFinite(f.basePrice) || f.basePrice < 0 || f.basePrice >= 1e10) return 'valor da FIPE inválido'
+  }
   return null
 }
 

@@ -53,7 +53,7 @@ export async function importInto(
     let id = carByName.get(key)
     if (!id) {
       id = newId()
-      carsToCreate.push({ id, name: c.name.trim(), model: c.model, year: c.year })
+      carsToCreate.push({ id, name: c.name.trim(), model: c.model, year: c.year, fipe: c.fipe })
       carByName.set(key, id)
     }
     carMap.set(c.id, id)
