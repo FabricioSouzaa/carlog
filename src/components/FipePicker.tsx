@@ -6,12 +6,19 @@ import { Notice } from './Notice'
 import { useFormError } from '../useFormError'
 
 type Options = { items: FipeOption[]; loading: boolean; failed: boolean }
+type Done = { key: string | null; items: FipeOption[]; failed: boolean }
 const NONE: Options = { items: [], loading: false, failed: false }
 
 /** Pede um tipo de lista (marcas, modelos ou anos) à FIPE e guarda o resultado; trata falha e troca de escolha. */
 function useOptions(key: string | null, load: (s: AbortSignal) => Promise<FipeOption[]>): Options {
   // só o resultado do último pedido concluído; sem `key` igual ao atual, ainda está carregando (derivado na renderização)
-  const [done, setDone] = useState<{ key: string; items: FipeOption[]; failed: boolean }>({ key: '', items: [], failed: false })
+  const [done, setDone] = useState<Done>({ key: null, items: [], failed: false })
+  // pedido novo (ou volta ao mesmo): zera o resultado antigo na própria renderização, para não mostrar lista ou erro velhos como se fossem atuais
+  const [lastKey, setLastKey] = useState(key)
+  if (key !== lastKey) {
+    setLastKey(key)
+    setDone({ key: null, items: [], failed: false })
+  }
   useEffect(() => {
     if (key === null) return
     const ctl = new AbortController()
