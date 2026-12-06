@@ -23,7 +23,9 @@ interface Props {
  * (por tipo e um a um; fotos das notas uma a uma, nenhuma marcada) e depois vê o documento, que sai pelo "Salvar como PDF"
  * do navegador. Tudo acontece no aparelho: nada vira link público.
  */
-export function SaleReport({ car, categories, expenses, onClose }: Props) {
+export function SaleReport({ car, categories, expenses: openedWith, onClose }: Props) {
+  // o relatório trabalha sobre uma cópia do momento em que abriu: uma gravação em segundo plano não refaz a lista nem recarrega as fotos
+  const [expenses] = useState(openedWith)
   const [step, setStep] = useState<'pick' | 'view'>('pick')
   const [selected, setSelected] = useState(() => defaultReportIds(expenses))
   const [photoIds, setPhotoIds] = useState<string[]>([])
@@ -41,6 +43,9 @@ export function SaleReport({ car, categories, expenses, onClose }: Props) {
   useEffect(() => {
     const prev = document.body.style.overflow
     document.body.style.overflow = 'hidden'
+    // o app por trás fica inerte: Tab e leitor de tela não chegam aos botões de Ajustes escondidos pelo relatório
+    const root = document.getElementById('root')
+    root?.setAttribute('inert', '')
     // Esc na pré-visualização volta à escolha (não perde a seleção, ex.: ao fechar o diálogo de impressão); na escolha, fecha
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
@@ -50,6 +55,7 @@ export function SaleReport({ car, categories, expenses, onClose }: Props) {
     window.addEventListener('keydown', onKey)
     return () => {
       document.body.style.overflow = prev
+      root?.removeAttribute('inert')
       window.removeEventListener('keydown', onKey)
     }
   }, [onClose, step])
@@ -199,7 +205,8 @@ export function SaleReport({ car, categories, expenses, onClose }: Props) {
       </div>
       {photos.failed > 0 && (
         <p className="report-noprint border-b border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-900">
-          {plural(photos.failed, 'foto não carregou e ficou', 'fotos não carregaram e ficaram')} de fora do relatório. Volte e abra de novo para tentar outra vez.
+          {plural(photos.failed, 'foto não carregou e ficou', 'fotos não carregaram e ficaram')} de fora do relatório.{' '}
+          <button type="button" className="font-semibold underline" onClick={photos.retry}>Tentar de novo</button>
         </p>
       )}
       <article className="mx-auto max-w-3xl px-6 py-8 sm:px-10">

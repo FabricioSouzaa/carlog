@@ -791,7 +791,8 @@ body {
 
 /*
  * Relatório para venda (`SaleReport`): ao imprimir, o app some e sobra só o documento, em fundo claro e rolando por várias páginas.
- * O documento é um portal direto no <body>; `printing-report` é posta nele enquanto a pré-visualização está aberta.
+ * O documento é um portal direto no <body>; `printing-report` é posta nele enquanto a pré-visualização está aberta, e tudo
+ * que não é o documento (o app, avisos, diálogos) some na impressão.
  */
 @media print {
   body.printing-report {
@@ -799,7 +800,7 @@ body {
     overflow: visible !important;
     background: #fff !important;
   }
-  body.printing-report > #root {
+  body.printing-report > :not(.report-root) {
     display: none !important;
   }
   .report-root {
