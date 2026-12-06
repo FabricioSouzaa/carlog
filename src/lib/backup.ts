@@ -9,7 +9,10 @@ import {
   MAX_BACKUP_CARS,
   MAX_BACKUP_CATEGORIES,
   MAX_BACKUP_ROWS,
+  MAX_BACKUP_SERVICES,
   NOTES_MAX,
+  SERVICE_KM_MAX,
+  SERVICE_MONTHS_MAX,
 } from './limits'
 
 export type BackupCheck = { ok: true; data: BackupData } | { ok: false; error: string }
@@ -61,6 +64,7 @@ function expenseProblem(e: unknown): string | null {
   if (!isIsoDate(e.date)) return 'data inválida'
   if (!isId(e.categoryId)) return 'categoria inválida'
   if (!absent(e.carId) && !isId(e.carId)) return 'carro inválido'
+  if (!absent(e.serviceId) && !isId(e.serviceId)) return 'série inválida'
   if (!TYPES.includes(e.type as string)) return 'tipo inválido'
   if (!absent(e.odometer) && !(Number.isInteger(e.odometer) && (e.odometer as number) >= 0 && (e.odometer as number) <= MAX_INT)) {
     return 'quilometragem inválida'
@@ -112,6 +116,19 @@ function carProblem(c: unknown): string | null {
   return null
 }
 
+function serviceProblem(s: unknown): string | null {
+  if (!isObj(s)) return 'formato inválido'
+  if (!isId(s.id)) return 'id inválido'
+  const name = textProblem(s.name, 'nome', DESCRIPTION_MAX)
+  if (name) return name
+  if (!absent(s.carId) && !isId(s.carId)) return 'carro inválido'
+  const intOr = (v: unknown, max: number) => absent(v) || (Number.isInteger(v) && (v as number) >= 1 && (v as number) <= max)
+  if (!intOr(s.everyKm, SERVICE_KM_MAX)) return 'intervalo em km inválido'
+  if (!intOr(s.everyMonths, SERVICE_MONTHS_MAX)) return 'intervalo em meses inválido'
+  if (absent(s.everyKm) && absent(s.everyMonths)) return 'sem intervalo (km ou meses)'
+  return null
+}
+
 function firstProblem(list: unknown[], label: string, check: (item: unknown) => string | null): string | null {
   for (let i = 0; i < list.length; i++) {
     const problem = check(list[i])
@@ -131,12 +148,17 @@ export function validateBackup(value: unknown): BackupCheck {
   // backups antigos não têm `cars`; se vier, tem de ser uma lista
   const cars = value.cars
   if (!absent(cars) && !Array.isArray(cars)) return fail('Esse arquivo não parece um backup do Carlog.')
+  // backups antigos não têm `services` (séries de gasto recorrente)
+  const services = value.services
+  if (!absent(services) && !Array.isArray(services)) return fail('Esse arquivo não parece um backup do Carlog.')
+  if (Array.isArray(services) && services.length > MAX_BACKUP_SERVICES) return fail(`Séries demais (máximo ${MAX_BACKUP_SERVICES}).`)
   if (Array.isArray(cars) && cars.length > MAX_BACKUP_CARS) return fail(`Carros demais (máximo ${MAX_BACKUP_CARS}).`)
   if (categories.length > MAX_BACKUP_CATEGORIES) return fail(`Categorias demais (máximo ${MAX_BACKUP_CATEGORIES}).`)
   if (expenses.length > MAX_BACKUP_ROWS) return fail(`Gastos demais (máximo ${MAX_BACKUP_ROWS}).`)
   if (planned.length > MAX_BACKUP_ROWS) return fail(`Planejados demais (máximo ${MAX_BACKUP_ROWS}).`)
   const problem =
     firstProblem(Array.isArray(cars) ? cars : [], 'Carro', carProblem) ??
+    firstProblem(Array.isArray(services) ? services : [], 'Série', serviceProblem) ??
     firstProblem(categories, 'Categoria', categoryProblem) ??
     firstProblem(expenses, 'Gasto', expenseProblem) ??
     firstProblem(planned, 'Planejado', plannedProblem)

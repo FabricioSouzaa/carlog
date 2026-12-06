@@ -1,13 +1,15 @@
 import { useEffect, useId, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { saveErrorMessage } from '../lib/appError'
+import { intervalProblem } from '../lib/services'
 import { compressImage } from '../lib/image'
 import { parseMoney, todayISO } from '../lib/format'
 import { newId } from '../lib/id'
 import { DESCRIPTION_MAX, MAX_ATTACHMENTS, NOTES_MAX } from '../lib/limits'
 import { deleteImage, saveImage } from '../storage/images'
 import type { ExpenseInput } from '../useData'
-import { EXPENSE_TYPE_HINT, EXPENSE_TYPE_LABEL, type Car, type Category, type ExpenseType } from '../types'
+import { EXPENSE_TYPE_HINT, EXPENSE_TYPE_LABEL, type Car, type Category, type ExpenseType, type Service } from '../types'
 import { CarField } from './CarField'
+import { NEW_SERIES, SeriesField } from './SeriesField'
 import { useFormError } from '../useFormError'
 import { StoredImage } from './StoredImage'
 import { Modal } from './ui'
@@ -31,13 +33,15 @@ interface Props {
   cars?: Car[]
   /** Há um planejado ligado a este gasto: ele vai junto se o carro mudar. */
   hasPlanned?: boolean
+  /** Séries do carro (só as que já têm gasto): quando vem (mesmo vazia), o formulário mostra "Repete?". Quem realiza um planejado não passa. */
+  services?: Service[]
   initial?: Partial<ExpenseInput>
   /** Devolve a gravação: o formulário só fecha quando ela dá certo; se falhar, fica aberto com o que foi digitado. */
   onSubmit: (input: ExpenseInput) => Promise<void> | void
   onClose: () => void
 }
 
-export function ExpenseForm({ title, submitLabel = 'Salvar', categories, cars, hasPlanned, initial, onSubmit, onClose }: Props) {
+export function ExpenseForm({ title, submitLabel = 'Salvar', categories, cars, hasPlanned, services, initial, onSubmit, onClose }: Props) {
   const [carId, setCarId] = useState(initial?.carId ?? '')
   // o mesmo id a cada tentativa de salvar: reenviar depois de uma falha de rede não duplica o gasto
   const [draftId] = useState(newId)
@@ -49,6 +53,12 @@ export function ExpenseForm({ title, submitLabel = 'Salvar', categories, cars, h
   const [type, setType] = useState<ExpenseType>(initial?.type ?? 'routine')
   const [odometer, setOdometer] = useState(initial?.odometer != null ? String(initial.odometer) : '')
   const [notes, setNotes] = useState(initial?.notes ?? '')
+  // série de gasto recorrente: '' = não repete, NEW_SERIES = nova, ou o id de uma existente (com o intervalo dela, editável)
+  const initialService = services?.find((s) => s.id === initial?.serviceId)
+  const [seriesValue, setSeriesValue] = useState(initialService?.id ?? '')
+  const [everyKm, setEveryKm] = useState(initialService?.everyKm != null ? String(initialService.everyKm) : '')
+  const [everyMonths, setEveryMonths] = useState(initialService?.everyMonths != null ? String(initialService.everyMonths) : '')
+  const [draftServiceId] = useState(newId)
   const [error, setError, errorKey] = useFormError()
   const formId = useId()
   const [kept, setKept] = useState<string[]>(initial?.attachments ?? [])
@@ -102,6 +112,25 @@ export function ExpenseForm({ title, submitLabel = 'Salvar', categories, cars, h
     if (!date) return setError('Informe a data.')
     const km = odometer.trim() ? Number(odometer.replace(/\./g, '')) : undefined
     if (km !== undefined && (!Number.isFinite(km) || km < 0)) return setError('Quilometragem inválida.')
+    // série: ao mudar de carro ela some do formulário (a série inteira vai junto, sem mudar), então não vale o que está escondido
+    const seriesShown = services !== undefined && !(cars && initial?.carId !== undefined && carId !== initial.carId)
+    const chosen = seriesShown ? seriesValue : (initial?.serviceId ?? '')
+    let serviceFields: Pick<ExpenseInput, 'service' | 'serviceId'> = { serviceId: chosen || undefined }
+    if (seriesShown && chosen !== '') {
+      const kmValue = everyKm.trim() ? Number(everyKm.replace(/\./g, '')) : undefined
+      const monthsValue = everyMonths.trim() ? Number(everyMonths.trim()) : undefined
+      const problem = intervalProblem(kmValue, monthsValue)
+      if (problem) return setError(problem)
+      if (chosen === NEW_SERIES) {
+        serviceFields = { service: { id: draftServiceId, name: description.trim(), everyKm: kmValue, everyMonths: monthsValue } }
+      } else {
+        const current = services?.find((s) => s.id === chosen)
+        // só regrava a série se o intervalo mudou
+        serviceFields = current && current.everyKm === kmValue && current.everyMonths === monthsValue
+          ? { serviceId: chosen }
+          : { service: { id: chosen, name: current?.name ?? description.trim(), everyKm: kmValue, everyMonths: monthsValue } }
+      }
+    }
     setBusy(true)
     try {
       for (const p of added) await saveImage(p.id, p.blob)
@@ -126,6 +155,7 @@ export function ExpenseForm({ title, submitLabel = 'Salvar', categories, cars, h
         notes: notes.trim() || undefined,
         attachments: attachments.length > 0 ? attachments : undefined,
         carId: cars ? carId : undefined,
+        ...serviceFields,
       })
     } catch (e) {
       // nada foi perdido: o formulário e as fotos continuam aqui para tentar de novo
@@ -135,6 +165,10 @@ export function ExpenseForm({ title, submitLabel = 'Salvar', categories, cars, h
     // as fotos removidas na edição são apagadas por useData.updateExpense, só depois de o banco confirmar
     onClose()
   }
+
+  // o que vai junto se o carro mudar: o planejado que originou o gasto e, se ele é de uma série, a série inteira
+  const carChanged = cars !== undefined && initial?.carId !== undefined && carId !== initial.carId
+  const linkedText = [hasPlanned && 'o planejado que o originou', initial?.serviceId && 'a série inteira (os outros gastos dela)'].filter(Boolean).join(' e ') || undefined
 
   return (
     <Modal
@@ -159,7 +193,7 @@ export function ExpenseForm({ title, submitLabel = 'Salvar', categories, cars, h
           <label className="label" htmlFor="desc">Descrição</label>
           <input id="desc" className="input" maxLength={DESCRIPTION_MAX} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Ex.: Troca de óleo" />
         </div>
-        {cars && <CarField id="car" cars={cars} value={carId} original={initial?.carId} linked={hasPlanned ? 'o planejado que o originou' : undefined} onChange={setCarId} />}
+        {cars && <CarField id="car" cars={cars} value={carId} original={initial?.carId} linked={linkedText} onChange={setCarId} />}
         <div className="grid grid-cols-2 gap-3 [&>*]:min-w-0">
           <div>
             <label className="label" htmlFor="date">Data</label>
@@ -199,6 +233,23 @@ export function ExpenseForm({ title, submitLabel = 'Salvar', categories, cars, h
           <label className="label" htmlFor="km">Quilometragem (opcional)</label>
           <input id="km" className="input" inputMode="numeric" value={odometer} onChange={(e) => setOdometer(e.target.value)} placeholder="Ex.: 45000" />
         </div>
+        {services !== undefined && !carChanged && (
+          <SeriesField
+            services={services}
+            value={seriesValue}
+            everyKm={everyKm}
+            everyMonths={everyMonths}
+            onChange={(v) => {
+              setSeriesValue(v)
+              // trocar de série traz o intervalo dela; "nova" começa vazio
+              const next = services.find((s) => s.id === v)
+              setEveryKm(next?.everyKm != null ? String(next.everyKm) : '')
+              setEveryMonths(next?.everyMonths != null ? String(next.everyMonths) : '')
+            }}
+            onKm={setEveryKm}
+            onMonths={setEveryMonths}
+          />
+        )}
         <div>
           <label className="label" htmlFor="notes">Observações (opcional)</label>
           <textarea id="notes" className="input" rows={2} maxLength={NOTES_MAX} value={notes} onChange={(e) => setNotes(e.target.value)} />

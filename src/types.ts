@@ -19,6 +19,15 @@ export interface Car {
   fipe?: FipeLink
 }
 
+/** Série de gasto recorrente ("troca de óleo a cada 10.000 km ou 12 meses"): pelo menos um dos dois intervalos. */
+export interface Service {
+  id: string
+  carId: string
+  name: string
+  everyKm?: number
+  everyMonths?: number
+}
+
 export interface Category {
   id: string
   name: string
@@ -36,6 +45,7 @@ export interface Expense {
   odometer?: number // km
   notes?: string
   attachments?: string[] // ids das fotos (nota fiscal etc.)
+  serviceId?: string // série de gasto recorrente a que pertence
   createdAt: string
 }
 
@@ -58,6 +68,7 @@ export interface AppData {
   categories: Category[]
   expenses: Expense[]
   planned: PlannedExpense[]
+  services: Service[] // séries de gasto recorrente (de todos os carros)
 }
 
 /**
@@ -66,6 +77,7 @@ export interface AppData {
  */
 export interface BackupData {
   cars?: Car[]
+  services?: Service[]
   categories: Category[]
   expenses: (Omit<Expense, 'carId'> & { carId?: string })[]
   planned: (Omit<PlannedExpense, 'carId'> & { carId?: string })[]

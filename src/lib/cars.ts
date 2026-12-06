@@ -29,13 +29,18 @@ export function deleteCarBlocker(
  * para o par não ficar metade num carro e metade noutro. Devolve os ids ligados, sem incluir o próprio lançamento.
  */
 export function linkedToMove(
-  expenses: { id: string }[],
+  expenses: { id: string; serviceId?: string }[],
   planned: { id: string; expenseId?: string }[],
   ref: { kind: 'expense' | 'planned'; id: string },
-): { expenseIds: string[]; plannedIds: string[] } {
-  if (ref.kind === 'expense') {
-    return { expenseIds: [], plannedIds: planned.filter((p) => p.expenseId === ref.id).map((p) => p.id) }
+): { expenseIds: string[]; plannedIds: string[]; serviceIds: string[] } {
+  const rootId = ref.kind === 'expense' ? ref.id : planned.find((p) => p.id === ref.id)?.expenseId
+  const root = rootId ? expenses.find((e) => e.id === rootId) : undefined
+  // gasto de uma série: a série inteira (todos os gastos dela e os planejados ligados a eles) vai junto
+  const serviceId = root?.serviceId
+  const group = serviceId ? expenses.filter((e) => e.serviceId === serviceId).map((e) => e.id) : root ? [root.id] : []
+  return {
+    expenseIds: group.filter((id) => !(ref.kind === 'expense' && id === ref.id)),
+    plannedIds: planned.filter((p) => p.expenseId && group.includes(p.expenseId) && !(ref.kind === 'planned' && p.id === ref.id)).map((p) => p.id),
+    serviceIds: serviceId ? [serviceId] : [],
   }
-  const expenseId = planned.find((p) => p.id === ref.id)?.expenseId
-  return { expenseIds: expenseId && expenses.some((e) => e.id === expenseId) ? [expenseId] : [], plannedIds: [] }
 }

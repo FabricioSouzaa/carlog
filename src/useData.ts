@@ -8,11 +8,13 @@ import { importInto, type ImportResult } from './storage/backup'
 import { cleanupOnError, insertOnce, thenCleanup } from './storage/cleanup'
 import { deleteImage } from './storage/images'
 import * as remote from './storage/remote'
-import type { AppData, BackupData, Car, Expense, PlannedExpense } from './types'
+import type { AppData, BackupData, Car, Expense, PlannedExpense, Service } from './types'
 
 // `carId` é opcional na entrada: sem ele, o lançamento vai para o carro ativo.
 // `id` e `createdAt` (só ao criar) vêm do formulário e ficam os mesmos a cada tentativa: reenviar depois de uma falha de rede não duplica o lançamento e o payload é idêntico.
-export type ExpenseInput = Omit<Expense, 'id' | 'createdAt' | 'carId'> & { id?: string; createdAt?: string; carId?: string }
+export type ServiceInput = Omit<Service, 'carId'>
+// `service` cria ou atualiza a série do gasto (id novo = série nova; id existente = muda o intervalo); `serviceId` só liga a uma série que já existe
+export type ExpenseInput = Omit<Expense, 'id' | 'createdAt' | 'carId'> & { id?: string; createdAt?: string; carId?: string; service?: ServiceInput }
 export type PlannedInput = Omit<PlannedExpense, 'id' | 'status' | 'expenseId' | 'carId'> & { id?: string; carId?: string }
 export type CarInput = Omit<Car, 'id'>
 
@@ -30,7 +32,17 @@ const readActiveCar = (userId: string): string | null => {
 
 const dropPhotos = (ids: string[] = []) => Promise.allSettled(ids.map((id) => deleteImage(id)))
 
-const EMPTY: AppData = { cars: [], categories: [], expenses: [], planned: [] }
+/** Tira a série do `input` e devolve o gasto sem ela, a série a gravar e o id dela no gasto. */
+function splitService(input: ExpenseInput, carId: string, services: Service[]) {
+  const { service: draft, ...rest } = input
+  const existing = draft ? services.find((s) => s.id === draft.id) : undefined
+  // a série existente fica no carro dela; só a nova nasce no carro do gasto
+  const service: Service | undefined = draft ? { ...draft, carId: existing?.carId ?? carId } : undefined
+  return { rest, service, serviceId: service?.id ?? input.serviceId }
+}
+const upsertLocalService = (list: Service[], service?: Service) => (service ? [...list.filter((s) => s.id !== service.id), service] : list)
+
+const EMPTY: AppData = { cars: [], categories: [], expenses: [], planned: [], services: [] }
 
 /**
  * Estado do app espelhando o banco. As alterações aparecem na hora (otimista) e são enviadas
@@ -50,7 +62,7 @@ export function useData(userId: string) {
 
   // as telas veem só o carro ativo (categorias e lista de carros são da conta toda); `allData` é para o backup
   const view = useMemo<AppData>(
-    () => ({ ...data, expenses: forCar(data.expenses, activeCarId), planned: forCar(data.planned, activeCarId) }),
+    () => ({ ...data, expenses: forCar(data.expenses, activeCarId), planned: forCar(data.planned, activeCarId), services: forCar(data.services, activeCarId) }),
     [data, activeCarId],
   )
 
@@ -117,9 +129,15 @@ export function useData(userId: string) {
     async (input: ExpenseInput): Promise<void> => {
       const carId = input.carId ?? activeCarRef.current
       if (!carId) throw new AppError(NO_CAR)
-      const expense: Expense = { ...input, carId, id: input.id ?? newId(), createdAt: input.createdAt ?? new Date().toISOString() }
-      await cleanupOnError(insertOnce(afterCars(() => remote.insertExpenses([expense]))), () => dropPhotos(expense.attachments))
-      setData((d) => ({ ...d, expenses: [...d.expenses.filter((e) => e.id !== expense.id), expense] }))
+      const { rest, service, serviceId } = splitService(input, carId, dataRef.current.services)
+      const expense: Expense = { ...rest, serviceId, carId, id: input.id ?? newId(), createdAt: input.createdAt ?? new Date().toISOString() }
+      // a série vai antes do gasto (a chave estrangeira exige); gravar a série de novo com o mesmo id é seguro
+      const write = afterCars(async () => {
+        if (service) await remote.upsertService(service)
+        await insertOnce(remote.insertExpenses([expense]))
+      })
+      await cleanupOnError(write, () => dropPhotos(expense.attachments))
+      setData((d) => ({ ...d, services: upsertLocalService(d.services, service), expenses: [...d.expenses.filter((e) => e.id !== expense.id), expense] }))
     },
     [afterCars],
   )
@@ -128,22 +146,28 @@ export function useData(userId: string) {
     async (id: string, input: ExpenseInput): Promise<void> => {
       const prev = dataRef.current.expenses.find((e) => e.id === id)
       if (!prev) throw new AppError('Esse gasto não existe mais. Recarregue a página.')
-      const next: Expense = { ...prev, ...input, id, createdAt: prev.createdAt, carId: input.carId ?? prev.carId }
+      const { rest, service, serviceId } = splitService(input, prev.carId, dataRef.current.services)
+      const next: Expense = { ...prev, ...rest, serviceId, id, createdAt: prev.createdAt, carId: input.carId ?? prev.carId }
       // fotos tiradas do gasto só são apagadas depois de o banco confirmar a gravação
       const { added, removed } = diffAttachments(prev.attachments, next.attachments)
       // fotos novas (enviadas antes de gravar) saem se o banco recusar; as tiradas só saem se ele aceitar
-      await thenCleanup(cleanupOnError(remote.updateExpense(next), () => dropPhotos(added)), () => dropPhotos(removed))
+      const write = async () => {
+        if (service) await remote.upsertService(service)
+        await remote.updateExpense(next)
+      }
+      await thenCleanup(cleanupOnError(write(), () => dropPhotos(added)), () => dropPhotos(removed))
       // a edição já está no banco: a tela mostra o que foi gravado (ainda no carro antigo) antes da mudança de carro, que pode falhar
-      setData((d) => ({ ...d, expenses: d.expenses.map((e) => (e.id === id ? { ...next, carId: prev.carId } : e)) }))
+      setData((d) => ({ ...d, services: upsertLocalService(d.services, service), expenses: d.expenses.map((e) => (e.id === id ? { ...next, carId: prev.carId } : e)) }))
       // a mudança de carro é uma chamada à parte (atômica, leva o par ligado); espera o carro novo chegar ao banco
       if (next.carId === prev.carId) return
       await afterCars(() => remote.moveToCar('expense', id, next.carId))
-      // o planejado ligado a este gasto foi junto
-      const { plannedIds } = linkedToMove(dataRef.current.expenses, dataRef.current.planned, { kind: 'expense', id })
+      // o planejado ligado a este gasto foi junto, e a série inteira (gastos, planejados e a própria série)
+      const { plannedIds, expenseIds, serviceIds } = linkedToMove(dataRef.current.expenses, dataRef.current.planned, { kind: 'expense', id })
       setData((d) => ({
         ...d,
-        expenses: d.expenses.map((e) => (e.id === id ? { ...e, carId: next.carId } : e)),
+        expenses: d.expenses.map((e) => (e.id === id || expenseIds.includes(e.id) ? { ...e, carId: next.carId } : e)),
         planned: d.planned.map((p) => (plannedIds.includes(p.id) ? { ...p, carId: next.carId } : p)),
+        services: d.services.map((s) => (serviceIds.includes(s.id) ? { ...s, carId: next.carId } : s)),
       }))
     },
     [afterCars],
@@ -185,12 +209,13 @@ export function useData(userId: string) {
       setData((d) => ({ ...d, planned: d.planned.map((p) => (p.id === id ? { ...next, carId: prev.carId } : p)) }))
       if (next.carId === prev.carId) return
       await afterCars(() => remote.moveToCar('planned', id, next.carId))
-      // o gasto que este planejado gerou foi junto
-      const { expenseIds } = linkedToMove(dataRef.current.expenses, dataRef.current.planned, { kind: 'planned', id })
+      // o gasto que este planejado gerou foi junto (e, se ele é de uma série, a série inteira)
+      const { expenseIds, plannedIds, serviceIds } = linkedToMove(dataRef.current.expenses, dataRef.current.planned, { kind: 'planned', id })
       setData((d) => ({
         ...d,
-        planned: d.planned.map((p) => (p.id === id ? { ...p, carId: next.carId } : p)),
+        planned: d.planned.map((p) => (p.id === id || plannedIds.includes(p.id) ? { ...p, carId: next.carId } : p)),
         expenses: d.expenses.map((e) => (expenseIds.includes(e.id) ? { ...e, carId: next.carId } : e)),
+        services: d.services.map((s) => (serviceIds.includes(s.id) ? { ...s, carId: next.carId } : s)),
       }))
     },
     [afterCars],
@@ -244,7 +269,7 @@ export function useData(userId: string) {
       const { cars, expenses, planned } = dataRef.current
       const blocker = deleteCarBlocker(cars, id, { expenses, planned })
       if (blocker) return blocker
-      setData((d) => ({ ...d, cars: d.cars.filter((c) => c.id !== id) }))
+      setData((d) => ({ ...d, cars: d.cars.filter((c) => c.id !== id), services: d.services.filter((s) => s.carId !== id) }))
       persist(queueCar(() => remote.deleteCar(id)))
       return null
     },

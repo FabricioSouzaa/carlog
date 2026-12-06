@@ -1,5 +1,5 @@
 import { newId } from '../lib/id'
-import type { BackupData, Car, Category, Expense, PlannedExpense } from '../types'
+import type { BackupData, Car, Category, Expense, PlannedExpense, Service } from '../types'
 import { cleanupOnError } from './cleanup'
 import { deleteImage, saveImage } from './images'
 import { getLegacyImage } from './legacy'
@@ -62,6 +62,16 @@ export async function importInto(
   const mapCar = (old?: string) => (old ? carMap.get(old) : undefined) ?? target.id
   const mapCategory = (old: string) => categoryMap.get(old) ?? fallback.id
 
+  // séries de gasto recorrente: ids novos, no carro de destino; um gasto cuja série não veio no arquivo entra sem série
+  const serviceMap = new Map<string, string>() // id antigo -> id novo
+  const servicesToCreate: Service[] = []
+  for (const s of source.services ?? []) {
+    const id = newId()
+    serviceMap.set(s.id, id)
+    servicesToCreate.push({ id, carId: mapCar(s.carId), name: s.name.trim(), everyKm: s.everyKm, everyMonths: s.everyMonths })
+  }
+  await remote.insertServices(servicesToCreate)
+
   let photos = 0
   const uploaded: string[] = [] // fotos já no Storage: se o servidor recusar os gastos, saem de lá (não ficam órfãs nem duplicam na nova tentativa)
   let photosSkipped = 0
@@ -90,7 +100,7 @@ export async function importInto(
           photos++
         }
       }
-      expenses.push({ ...e, id, categoryId: mapCategory(e.categoryId), carId: mapCar(e.carId), attachments: attachments.length ? attachments : undefined })
+      expenses.push({ ...e, id, categoryId: mapCategory(e.categoryId), carId: mapCar(e.carId), serviceId: e.serviceId ? serviceMap.get(e.serviceId) : undefined, attachments: attachments.length ? attachments : undefined })
     }
   } catch (e) {
     // qualquer falha no meio do envio das fotos: as que já subiram saem do Storage antes de repassar o erro

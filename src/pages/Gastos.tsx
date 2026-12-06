@@ -4,6 +4,7 @@ import { ExpenseForm } from '../components/ExpenseForm'
 import { EmptyState, Fab } from '../components/ui'
 import { filterExpenses, groupByMonth, sortByDateDesc, totalAmount, type ExpenseFilters } from '../lib/calc'
 import { formatCurrency, formatMonthLong } from '../lib/format'
+import { describeDelta, seriesDeltas } from '../lib/services'
 import type { DataApi } from '../useData'
 import { EXPENSE_TYPE_LABEL, type Expense, type ExpenseType } from '../types'
 
@@ -19,6 +20,14 @@ export function Gastos({ api }: { api: DataApi }) {
   const total = useMemo(() => totalAmount(filtered), [filtered])
   const hasFilters = filters.categoryIds.length > 0 || filters.type !== 'all' || !!filters.from || !!filters.to
   const categoryById = new Map(data.categories.map((c) => [c.id, c]))
+  // séries de gasto recorrente: só as que têm gasto; previsto × feito calculado sobre todos os gastos do carro (não só os filtrados)
+  const seriesList = useMemo(() => data.services.filter((s) => data.expenses.some((e) => e.serviceId === s.id)), [data.services, data.expenses])
+  const serviceById = useMemo(() => new Map(seriesList.map((s) => [s.id, s])), [seriesList])
+  const deltaText = useMemo(() => {
+    const out = new Map<string, string>()
+    for (const s of seriesList) for (const [id, d] of seriesDeltas(s, data.expenses)) out.set(id, describeDelta(d, s))
+    return out
+  }, [seriesList, data.expenses])
 
   const toggleCategory = (id: string) =>
     setFilters((f) => ({
@@ -123,7 +132,7 @@ export function Gastos({ api }: { api: DataApi }) {
               </div>
               <div className="divide-y divide-rule">
                 {g.items.map((e) => (
-                  <ExpenseCard key={e.id} expense={e} category={categoryById.get(e.categoryId)} onEdit={() => setEditing(e)} onDelete={() => handleDelete(e)} />
+                  <ExpenseCard key={e.id} expense={e} category={categoryById.get(e.categoryId)} service={e.serviceId ? serviceById.get(e.serviceId) : undefined} deltaText={deltaText.get(e.id)} onEdit={() => setEditing(e)} onDelete={() => handleDelete(e)} />
                 ))}
               </div>
             </section>
@@ -141,6 +150,7 @@ export function Gastos({ api }: { api: DataApi }) {
           categories={data.categories}
           cars={editing === 'new' ? undefined : data.cars}
           hasPlanned={editing !== 'new' && data.planned.some((p) => p.expenseId === editing.id)}
+          services={seriesList}
           initial={editing === 'new' ? undefined : editing}
           onSubmit={(input) => (editing === 'new' ? api.addExpense(input) : api.updateExpense(editing.id, input))}
           onClose={() => setEditing(null)}

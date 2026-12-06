@@ -100,5 +100,23 @@ describe('validateBackup: carro com FIPE', () => {
     expect(error(backup({ cars: [car({ fipe: { ...fipe, label: '' } })] }))).toMatch(/texto da FIPE/)
     expect(error(backup({ cars: [car({ fipe: { ...fipe, baseMonth: ' ' } })] }))).toMatch(/texto da FIPE/)
   })
+  describe('séries (gasto recorrente)', () => {
+    const service = (over: Record<string, unknown> = {}) => ({ id: 's1', carId: 'k1', name: 'Troca de óleo', everyKm: 10000, everyMonths: 12, ...over })
+    it('aceita backup com séries e gasto ligado a uma', () => {
+      expect(validateBackup(backup({ services: [service()], expenses: [expense({ serviceId: 's1' })] })).ok).toBe(true)
+      expect(validateBackup(backup({ services: [service({ everyMonths: undefined })] })).ok).toBe(true)
+    })
+    it('backup antigo, sem séries, continua valendo', () => expect(validateBackup(backup()).ok).toBe(true))
+    it('recusa série sem intervalo ou com intervalo fora da faixa', () => {
+      expect(error(backup({ services: [service({ everyKm: undefined, everyMonths: undefined })] }))).toMatch(/Série 1: sem intervalo/)
+      expect(error(backup({ services: [service({ everyKm: 0 })] }))).toMatch(/km inválido/)
+      expect(error(backup({ services: [service({ everyMonths: 241 })] }))).toMatch(/meses inválido/)
+      expect(error(backup({ services: [service({ everyKm: 1.5 })] }))).toMatch(/km inválido/)
+    })
+    it('recusa série com nome vazio e lista que não é lista', () => {
+      expect(error(backup({ services: [service({ name: '  ' })] }))).toMatch(/Série 1: nome vazia/)
+      expect(error(backup({ services: 'x' }))).toMatch(/não parece um backup/)
+    })
+    it('recusa serviceId inválido no gasto', () => expect(error(backup({ expenses: [expense({ serviceId: 5 })] }))).toMatch(/série inválida/))
+  })
 })
-
