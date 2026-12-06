@@ -9,7 +9,7 @@ import type { ExpenseInput } from '../useData'
 import { EXPENSE_TYPE_HINT, EXPENSE_TYPE_LABEL, type Car, type Category, type ExpenseType } from '../types'
 import { CarField } from './CarField'
 import { StoredImage } from './StoredImage'
-import { Modal } from './ui'
+import { Modal, Notice } from './ui'
 
 const TYPES: ExpenseType[] = ['maintenance', 'upgrade', 'routine']
 
@@ -216,7 +216,7 @@ export function ExpenseForm({ title, submitLabel = 'Salvar', categories, cars, h
           <input ref={fileRef} type="file" accept="image/*" multiple className="hidden" onChange={handleFiles} />
           <p className="muted mt-1">Tire uma foto ou escolha da galeria. Até {MAX_ATTACHMENTS} imagens, reduzidas automaticamente.</p>
         </div>
-        {error && <p role="alert" className="text-sm text-red-600 night:text-red-400">{error}</p>}
+        {error && <Notice tone="error">{error}</Notice>}
         <div className="sticky bottom-0 -mx-5 -mb-5 flex justify-end gap-2 border-t border-line bg-surface px-5 py-3">
           <button type="button" className="btn-ghost" onClick={onClose} disabled={busy}>Cancelar</button>
           <button type="submit" className="btn-primary" disabled={busy}>{busy ? 'Salvando…' : submitLabel}</button>

@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Logo } from '../components/Logo'
+import { Notice } from '../components/ui'
 import { ACCESS_MESSAGE, ACCESS_WHATSAPP, APP_NAME, APP_SLOGAN } from '../config'
 import { loginErrorMessage, RECOVERY_SENT, recoveryErrorMessage } from '../lib/authErrors'
 import { whatsappLink } from '../lib/whatsapp'
@@ -99,8 +100,8 @@ export function Login({ notice = null, onBack }: { notice?: string | null; onBac
                 </button>
               </div>
             </div>
-            {info && <p role="status" className="text-sm text-green-700 dark:text-green-400">{info}</p>}
-            {message && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{message}</p>}
+            {info && <Notice tone="ok" scheme="system">{info}</Notice>}
+            {message && <Notice tone="error" scheme="system">{message}</Notice>}
             <button type="submit" className="btn-primary w-full !py-3 !text-base !font-semibold" disabled={busy}>
               {busy ? 'Aguarde…' : 'Entrar'}
             </button>

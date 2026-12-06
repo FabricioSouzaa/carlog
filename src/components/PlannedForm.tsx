@@ -14,7 +14,7 @@ import {
   type Priority,
 } from '../types'
 import { CarField } from './CarField'
-import { Modal } from './ui'
+import { Modal, Notice } from './ui'
 
 const TYPES: ExpenseType[] = ['maintenance', 'upgrade', 'routine']
 const PRIORITIES: Priority[] = ['low', 'medium', 'high']
@@ -144,7 +144,7 @@ export function PlannedForm({ categories, cars, initial, onSubmit, onClose }: Pr
           <label className="label" htmlFor="p-notes">Observações ou link (opcional)</label>
           <textarea id="p-notes" className="input" rows={2} maxLength={NOTES_MAX} value={notes} onChange={(e) => setNotes(e.target.value)} />
         </div>
-        {error && <p role="alert" className="text-sm text-red-600 night:text-red-400">{error}</p>}
+        {error && <Notice tone="error">{error}</Notice>}
         <div className="sticky bottom-0 -mx-5 -mb-5 flex justify-end gap-2 border-t border-line bg-surface px-5 py-3">
           <button type="button" className="btn-ghost" onClick={onClose} disabled={busy}>Cancelar</button>
           <button type="submit" className="btn-primary" disabled={busy}>{busy ? 'Salvando…' : 'Salvar'}</button>

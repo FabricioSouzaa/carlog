@@ -67,19 +67,41 @@ export function EmptyState({ children }: { children: ReactNode }) {
 }
 
 /** Aviso em destaque: vermelho para erro (lido na hora por leitores de tela), verde para sucesso. */
-export function Notice({ tone, children }: { tone: 'ok' | 'error'; children: ReactNode }) {
+const NOTICE_COLORS = {
+  // `app`: telas logadas (tema pela classe `dark`/`night:`); `system`: landing e login (seguem só o sistema, `dark:`)
+  app: {
+    error: 'border-red-300 bg-red-50 text-red-800 night:border-red-900 night:bg-red-950 night:text-red-200',
+    ok: 'border-green-300 bg-green-50 text-green-800 night:border-green-900 night:bg-green-950 night:text-green-200',
+  },
+  system: {
+    error: 'border-red-300 bg-red-50 text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-200',
+    ok: 'border-green-300 bg-green-50 text-green-800 dark:border-green-900 dark:bg-green-950 dark:text-green-200',
+  },
+}
+
+/** Aviso em destaque: erro (vermelho, `alert`) ou sucesso (verde, `status`). `onClose` mostra o botão "Fechar". */
+export function Notice({
+  tone,
+  scheme = 'app',
+  onClose,
+  children,
+}: {
+  tone: 'ok' | 'error'
+  scheme?: 'app' | 'system'
+  onClose?: () => void
+  children: ReactNode
+}) {
   const error = tone === 'error'
   return (
     <div
       role={error ? 'alert' : 'status'}
-      className={`flex items-start gap-3 rounded-xl border p-4 text-sm font-medium ${
-        error
-          ? 'border-red-300 bg-red-50 text-red-800 night:border-red-900 night:bg-red-950 night:text-red-200'
-          : 'border-green-300 bg-green-50 text-green-800 night:border-green-900 night:bg-green-950 night:text-green-200'
-      }`}
+      className={`flex items-start gap-3 rounded-xl border p-4 text-sm font-medium ${NOTICE_COLORS[scheme][tone]}`}
     >
       <span aria-hidden="true" className="mt-px">{error ? '⚠️' : '✅'}</span>
-      <p>{children}</p>
+      <p className="min-w-0 flex-1">{children}</p>
+      {onClose && (
+        <button type="button" className="shrink-0 font-medium underline" onClick={onClose}>Fechar</button>
+      )}
     </div>
   )
 }

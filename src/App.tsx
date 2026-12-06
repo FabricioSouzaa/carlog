@@ -4,6 +4,7 @@ import { ErrorBoundary } from './components/ErrorBoundary'
 import { CarSwitcher } from './components/CarSwitcher'
 import { NavIcon } from './components/NavIcons'
 import { SideNav } from './components/SideNav'
+import { Notice } from './components/ui'
 import { readMenuPinned, saveMenuPinned } from './lib/menu'
 import { Logo } from './components/Logo'
 import { APP_NAME } from './config'
@@ -178,9 +179,8 @@ function Main({ email, userId }: { email: string; userId: string }) {
       {/* no computador o conteúdo deixa lugar para o menu fino (ou para o aberto, se estiver fixado) */}
       <main className={`mx-auto max-w-6xl p-4 pb-40 transition-[padding] duration-200 motion-reduce:transition-none md:py-8 md:pr-10 md:pb-16 ${pinned ? 'md:pl-72' : 'md:pl-29'}`}>
         {api.error && (
-          <div role="alert" className="mb-4 flex items-start justify-between gap-3 rounded-xl bg-red-50 p-3 text-sm text-red-800 night:bg-red-950 night:text-red-200">
-            <span>{api.error}</span>
-            <button type="button" className="shrink-0 font-medium underline" onClick={api.clearError}>Fechar</button>
+          <div className="mb-4">
+            <Notice tone="error" onClose={api.clearError}>{api.error}</Notice>
           </div>
         )}
         <ErrorBoundary key={tab} message={SCREEN_ERROR}>
