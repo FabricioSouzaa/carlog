@@ -97,6 +97,8 @@ describe('validateBackup: carro com FIPE', () => {
   it('recusa valor inválido e texto grande demais', () => {
     expect(error(backup({ cars: [car({ fipe: { ...fipe, basePrice: -1 } })] }))).toMatch(/valor da FIPE/)
     expect(error(backup({ cars: [car({ fipe: { ...fipe, label: 'x'.repeat(201) } })] }))).toMatch(/texto da FIPE/)
+    expect(error(backup({ cars: [car({ fipe: { ...fipe, label: '' } })] }))).toMatch(/texto da FIPE/)
+    expect(error(backup({ cars: [car({ fipe: { ...fipe, baseMonth: ' ' } })] }))).toMatch(/texto da FIPE/)
   })
 })
 

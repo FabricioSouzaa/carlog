@@ -4,7 +4,7 @@ import { formatCurrency } from '../lib/format'
 import type { FipeLink } from '../types'
 
 const TTL_MS = 30 * 60 * 1000
-const pastCache = new Map<string, FipePoint[]>()
+const pastCache = new Map<string, { at: number; points: FipePoint[] }>() // mesmo prazo da cotação: vira o mês, muda a lista
 const cache = new Map<string, { at: number; quote: FipeQuote }>() // só na memória: a FIPE muda uma vez por mês
 
 /** Valor atual do carro na tabela FIPE e quanto mudou desde que foi vinculado. Se a FIPE falhar, só este card avisa. */
@@ -33,11 +33,11 @@ export function FipeCard({ carName, fipe }: { carName: string; fipe?: FipeLink }
   useEffect(() => {
     if (!fipe) return
     const hit = pastCache.get(key)
-    if (hit) return setPast({ key, points: hit })
+    if (hit && Date.now() - hit.at < TTL_MS) return setPast({ key, points: hit.points })
     const ctl = new AbortController()
     getPastMonths(fipe, ctl.signal)
       .then((points) => {
-        pastCache.set(key, points)
+        pastCache.set(key, { at: Date.now(), points })
         if (!ctl.signal.aborted) setPast({ key, points })
       })
       .catch(() => {})

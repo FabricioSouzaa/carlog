@@ -33,7 +33,7 @@ export function FipePicker({ onPick, onClose }: { onPick: (link: FipeLink) => vo
   const models = useOptions(brand ? `m:${brand}` : null, (s) => listModels(brand, s))
   const years = useOptions(brand && model ? `y:${brand}:${model}` : null, (s) => listYears(brand, model, s))
   const shownModels = filter.trim()
-    ? models.items.filter((m) => m.name.toLowerCase().includes(filter.trim().toLowerCase()))
+    ? models.items.filter((m) => m.code === model || m.name.toLowerCase().includes(filter.trim().toLowerCase()))
     : models.items
   const failed = brands.failed || models.failed || years.failed
 
