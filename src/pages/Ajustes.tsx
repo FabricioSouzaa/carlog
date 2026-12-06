@@ -1,5 +1,6 @@
-import { useRef, useState } from 'react'
+import { lazy, Suspense, useRef, useState } from 'react'
 import { CarsSection } from '../components/CarsSection'
+import { ErrorBoundary } from '../components/ErrorBoundary'
 import { PasswordForm } from '../components/PasswordForm'
 import { Notice } from '../components/Notice'
 import { validateBackup } from '../lib/backup'
@@ -11,6 +12,9 @@ import { todayISO } from '../lib/format'
 import { THEME_LABEL, type ThemeChoice } from '../lib/theme'
 import type { DataApi } from '../useData'
 import type { ThemeApi } from '../useTheme'
+
+// carrega só quando abre: o relatório não pesa na tela de Ajustes
+const SaleReport = lazy(() => import('../components/SaleReport').then((m) => ({ default: m.SaleReport })))
 
 export function Ajustes({ api, email, theme }: { api: DataApi; email: string; theme: ThemeApi }) {
   const { data } = api
@@ -29,6 +33,9 @@ export function Ajustes({ api, email, theme }: { api: DataApi; email: string; th
   const [migratedCopy, setMigratedCopy] = useState(hasMigratedCopy)
   // carro que recebe o que vier sem carro (backup antigo, dados do navegador); sem escolha, o carro em uso
   const [importCar, setImportCar] = useState('')
+  const [reportOpen, setReportOpen] = useState(false)
+  const [reportN, setReportN] = useState(0)
+  const activeCar = data.cars.find((c) => c.id === api.activeCarId)
   const importCarId = data.cars.some((c) => c.id === importCar) ? importCar : api.activeCarId
   const importCarName = data.cars.find((c) => c.id === importCarId)?.name ?? ''
   const fileRef = useRef<HTMLInputElement>(null)
@@ -202,6 +209,23 @@ export function Ajustes({ api, email, theme }: { api: DataApi; email: string; th
             Apagar a cópia deste navegador
           </button>
         </section>
+      )}
+
+      <section className="card space-y-3">
+        <h2 className="font-semibold">Relatório para venda</h2>
+        <p className="muted">
+          Monte um PDF com o histórico{activeCar ? ` de ${activeCar.name}` : ' do carro em uso'} para mostrar a um comprador. Você escolhe quais gastos entram e quais fotos de nota aparecem. O PDF sai do seu aparelho: nada vira link público.
+        </p>
+        <button type="button" className="btn-outline" onClick={() => { setReportN((n) => n + 1); setReportOpen(true) }} disabled={data.expenses.length === 0}>Montar relatório</button>
+        {data.expenses.length === 0 && <p className="muted">Registre gastos neste carro para poder montar o relatório.</p>}
+      </section>
+
+      {reportOpen && (
+        <ErrorBoundary key={reportN} message="Não foi possível abrir o relatório. Verifique a conexão e tente de novo.">
+          <Suspense fallback={null}>
+            <SaleReport car={activeCar} categories={data.categories} expenses={data.expenses} onClose={() => setReportOpen(false)} />
+          </Suspense>
+        </ErrorBoundary>
       )}
 
       <section className="card space-y-3">
