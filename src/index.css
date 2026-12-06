@@ -763,3 +763,28 @@ body {
     animation: cta-pulse 2.2s ease-out infinite;
   }
 }
+
+/* erro novo: o aviso treme de leve ao aparecer (parado com movimento reduzido) */
+@media (prefers-reduced-motion: no-preference) {
+  .notice-shake {
+    animation: notice-shake 0.4s ease-in-out;
+  }
+}
+@keyframes notice-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-6px);
+  }
+  40% {
+    transform: translateX(6px);
+  }
+  60% {
+    transform: translateX(-4px);
+  }
+  80% {
+    transform: translateX(4px);
+  }
+}

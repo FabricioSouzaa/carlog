@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useId, useState, type FormEvent } from 'react'
 import { saveErrorMessage } from '../lib/appError'
 import { newId } from '../lib/id'
 import { parseMoney } from '../lib/format'
@@ -14,6 +14,7 @@ import {
   type Priority,
 } from '../types'
 import { CarField } from './CarField'
+import { useFormError } from './useFormError'
 import { Modal, Notice } from './ui'
 
 const TYPES: ExpenseType[] = ['maintenance', 'upgrade', 'routine']
@@ -44,7 +45,8 @@ export function PlannedForm({ categories, cars, initial, onSubmit, onClose }: Pr
   const [type, setType] = useState<ExpenseType>(initial?.type ?? 'upgrade')
   const [priority, setPriority] = useState<Priority>(initial?.priority ?? 'medium')
   const [notes, setNotes] = useState(initial?.notes ?? '')
-  const [error, setError] = useState('')
+  const [error, setError, errorKey] = useFormError()
+  const formId = useId()
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
@@ -79,8 +81,17 @@ export function PlannedForm({ categories, cars, initial, onSubmit, onClose }: Pr
   }
 
   return (
-    <Modal title={initial ? 'Editar gasto planejado' : 'Planejar gasto'} onClose={busy ? noop : onClose}>
-      <form onSubmit={handleSubmit} className="space-y-3">
+    <Modal
+      title={initial ? 'Editar gasto planejado' : 'Planejar gasto'}
+      onClose={busy ? noop : onClose}
+      footer={
+        <>
+          <button type="button" className="btn-ghost" onClick={onClose} disabled={busy}>Cancelar</button>
+          <button type="submit" form={formId} className="btn-primary" disabled={busy}>{busy ? 'Salvando…' : 'Salvar'}</button>
+        </>
+      }
+    >
+      <form id={formId} onSubmit={handleSubmit} className="space-y-3">
         <div>
           <label className="label" htmlFor="p-desc">O que você quer fazer?</label>
           <input id="p-desc" className="input" maxLength={DESCRIPTION_MAX} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Ex.: Trocar faróis para LED" autoFocus />
@@ -144,11 +155,7 @@ export function PlannedForm({ categories, cars, initial, onSubmit, onClose }: Pr
           <label className="label" htmlFor="p-notes">Observações ou link (opcional)</label>
           <textarea id="p-notes" className="input" rows={2} maxLength={NOTES_MAX} value={notes} onChange={(e) => setNotes(e.target.value)} />
         </div>
-        {error && <Notice tone="error">{error}</Notice>}
-        <div className="sticky bottom-0 -mx-5 -mb-5 flex justify-end gap-2 border-t border-line bg-surface px-5 py-3">
-          <button type="button" className="btn-ghost" onClick={onClose} disabled={busy}>Cancelar</button>
-          <button type="submit" className="btn-primary" disabled={busy}>{busy ? 'Salvando…' : 'Salvar'}</button>
-        </div>
+        {error && <Notice key={errorKey} tone="error">{error}</Notice>}
       </form>
     </Modal>
   )

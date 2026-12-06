@@ -99,7 +99,7 @@ export default function App() {
   if (!session) {
     // em transição, a landing continua na tela até o login chegar (sem trocar por "Carregando…"); o ErrorBoundary evita a tela em branco se o download falhar
     return (
-      <ErrorBoundary key={showLogin ? 'login' : 'landing'} message={SCREEN_ERROR}>
+      <ErrorBoundary key={showLogin ? 'login' : 'landing'} message={SCREEN_ERROR} scheme="system">
         <Suspense fallback={<Loading />}>
           {showLogin ? (
             <Login notice={startupLink.error} onBack={() => startTransition(() => setShowLogin(false))} />
@@ -180,7 +180,7 @@ function Main({ email, userId }: { email: string; userId: string }) {
       <main className={`mx-auto max-w-6xl p-4 pb-40 transition-[padding] duration-200 motion-reduce:transition-none md:py-8 md:pr-10 md:pb-16 ${pinned ? 'md:pl-72' : 'md:pl-29'}`}>
         {api.error && (
           <div className="mb-4">
-            <Notice tone="error" onClose={api.clearError}>{api.error}</Notice>
+            <Notice tone="error" action={{ label: 'Fechar', onClick: api.clearError }}>{api.error}</Notice>
           </div>
         )}
         <ErrorBoundary key={tab} message={SCREEN_ERROR}>

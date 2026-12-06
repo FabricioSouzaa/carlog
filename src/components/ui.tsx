@@ -1,7 +1,11 @@
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { EXPENSE_TYPE_LABEL, type ExpenseType } from '../types'
 
-export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+/**
+ * Janela por cima da tela, em três partes: título, corpo que rola e `footer` fixo embaixo. O rodapé fica FORA da área que rola:
+ * nada passa por baixo dele nem fica escondido atrás (antes era uma barra `sticky` dentro do corpo, que cobria o fim do conteúdo e dos erros).
+ */
+export function Modal({ title, onClose, footer, children }: { title: string; onClose: () => void; footer?: ReactNode; children: ReactNode }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
     window.addEventListener('keydown', onKey)
@@ -31,6 +35,9 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
           </button>
         </div>
         <div className="overflow-y-auto overscroll-contain px-5 pb-5">{children}</div>
+        {footer && (
+          <div className="flex shrink-0 justify-end gap-2 border-t border-line px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">{footer}</div>
+        )}
       </div>
     </div>
   )
@@ -66,7 +73,6 @@ export function EmptyState({ children }: { children: ReactNode }) {
   return <p className="card py-10 text-center text-ink-soft">{children}</p>
 }
 
-/** Aviso em destaque: vermelho para erro (lido na hora por leitores de tela), verde para sucesso. */
 const NOTICE_COLORS = {
   // `app`: telas logadas (tema pela classe `dark`/`night:`); `system`: landing e login (seguem só o sistema, `dark:`)
   app: {
@@ -79,28 +85,37 @@ const NOTICE_COLORS = {
   },
 }
 
-/** Aviso em destaque: erro (vermelho, `alert`) ou sucesso (verde, `status`). `onClose` mostra o botão "Fechar". */
+/**
+ * Aviso em destaque: erro (vermelho, `alert`, treme ao aparecer) ou sucesso (verde, `status`). Ao aparecer, rola até ficar à vista
+ * (suave, salvo movimento reduzido). Para repetir o efeito num aviso de mesmo texto, troque a `key`. `action` mostra um botão ("Fechar", "Recarregar").
+ */
 export function Notice({
   tone,
   scheme = 'app',
-  onClose,
+  action,
   children,
 }: {
   tone: 'ok' | 'error'
   scheme?: 'app' | 'system'
-  onClose?: () => void
+  action?: { label: string; onClick: () => void }
   children: ReactNode
 }) {
   const error = tone === 'error'
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ref.current?.scrollIntoView({ block: 'nearest', behavior: reduced ? 'auto' : 'smooth' })
+  }, [])
   return (
     <div
+      ref={ref}
       role={error ? 'alert' : 'status'}
-      className={`flex items-start gap-3 rounded-xl border p-4 text-sm font-medium ${NOTICE_COLORS[scheme][tone]}`}
+      className={`flex items-start gap-3 rounded-xl border p-4 text-sm font-medium ${error ? 'notice-shake' : ''} ${NOTICE_COLORS[scheme][tone]}`}
     >
       <span aria-hidden="true" className="mt-px">{error ? '⚠️' : '✅'}</span>
       <p className="min-w-0 flex-1">{children}</p>
-      {onClose && (
-        <button type="button" className="shrink-0 font-medium underline" onClick={onClose}>Fechar</button>
+      {action && (
+        <button type="button" className="shrink-0 font-medium underline" onClick={action.onClick}>{action.label}</button>
       )}
     </div>
   )

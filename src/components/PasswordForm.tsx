@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { passwordProblem, passwordUpdateError } from '../lib/password'
 import { supabase } from '../supabase'
 import { Notice } from './ui'
+import { useFormError } from './useFormError'
 
 interface Props {
   /** `othersSignedOut`: false se a senha mudou mas não foi possível desconectar os outros aparelhos */
@@ -14,7 +15,7 @@ export function PasswordForm({ onSuccess, onCancel, cancelLabel = 'Cancelar' }: 
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError, errorKey] = useFormError()
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
@@ -48,7 +49,7 @@ export function PasswordForm({ onSuccess, onCancel, cancelLabel = 'Cancelar' }: 
         <label className="label" htmlFor="confirm-password">Repita a nova senha</label>
         <input id="confirm-password" type="password" autoComplete="new-password" className="input" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
       </div>
-      {error && <Notice tone="error">{error}</Notice>}
+      {error && <Notice key={errorKey} tone="error">{error}</Notice>}
       <div className="flex gap-2">
         <button type="submit" className="btn-primary" disabled={busy}>{busy ? 'Salvando…' : 'Salvar nova senha'}</button>
         {onCancel && <button type="button" className="btn-ghost" onClick={onCancel}>{cancelLabel}</button>}

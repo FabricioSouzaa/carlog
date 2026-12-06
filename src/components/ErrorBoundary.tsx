@@ -1,9 +1,12 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
+import { Notice } from './ui'
 
 interface Props {
   children: ReactNode
   /** texto mostrado no lugar do conteúdo que falhou */
   message: string
+  /** `system` na landing e no login (seguem só o tema do sistema); `app` (padrão) nas telas logadas */
+  scheme?: 'app' | 'system'
 }
 
 /**
@@ -24,12 +27,9 @@ export class ErrorBoundary extends Component<Props, { failed: boolean }> {
   render() {
     if (!this.state.failed) return this.props.children
     return (
-      <div role="alert" className="rounded-lg bg-red-50 p-4 text-sm text-red-800 night:bg-red-950 night:text-red-200">
-        <p>{this.props.message}</p>
-        <button type="button" className="mt-2 font-medium underline" onClick={() => window.location.reload()}>
-          Recarregar
-        </button>
-      </div>
+      <Notice tone="error" scheme={this.props.scheme} action={{ label: 'Recarregar', onClick: () => window.location.reload() }}>
+        {this.props.message}
+      </Notice>
     )
   }
 }

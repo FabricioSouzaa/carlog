@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
+import { useEffect, useId, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { saveErrorMessage } from '../lib/appError'
 import { compressImage } from '../lib/image'
 import { parseMoney, todayISO } from '../lib/format'
@@ -8,6 +8,7 @@ import { deleteImage, saveImage } from '../storage/images'
 import type { ExpenseInput } from '../useData'
 import { EXPENSE_TYPE_HINT, EXPENSE_TYPE_LABEL, type Car, type Category, type ExpenseType } from '../types'
 import { CarField } from './CarField'
+import { useFormError } from './useFormError'
 import { StoredImage } from './StoredImage'
 import { Modal, Notice } from './ui'
 
@@ -47,7 +48,8 @@ export function ExpenseForm({ title, submitLabel = 'Salvar', categories, cars, h
   const [type, setType] = useState<ExpenseType>(initial?.type ?? 'routine')
   const [odometer, setOdometer] = useState(initial?.odometer != null ? String(initial.odometer) : '')
   const [notes, setNotes] = useState(initial?.notes ?? '')
-  const [error, setError] = useState('')
+  const [error, setError, errorKey] = useFormError()
+  const formId = useId()
   const [kept, setKept] = useState<string[]>(initial?.attachments ?? [])
   const [added, setAdded] = useState<NewPhoto[]>([])
   const [busy, setBusy] = useState(false)
@@ -134,8 +136,17 @@ export function ExpenseForm({ title, submitLabel = 'Salvar', categories, cars, h
   }
 
   return (
-    <Modal title={title} onClose={busy ? noop : onClose}>
-      <form onSubmit={handleSubmit} className="space-y-3">
+    <Modal
+      title={title}
+      onClose={busy ? noop : onClose}
+      footer={
+        <>
+          <button type="button" className="btn-ghost" onClick={onClose} disabled={busy}>Cancelar</button>
+          <button type="submit" form={formId} className="btn-primary" disabled={busy}>{busy ? 'Salvando…' : submitLabel}</button>
+        </>
+      }
+    >
+      <form id={formId} onSubmit={handleSubmit} className="space-y-3">
         <div>
           <label className="label" htmlFor="amount">Valor</label>
           <div className="relative">
@@ -216,11 +227,7 @@ export function ExpenseForm({ title, submitLabel = 'Salvar', categories, cars, h
           <input ref={fileRef} type="file" accept="image/*" multiple className="hidden" onChange={handleFiles} />
           <p className="muted mt-1">Tire uma foto ou escolha da galeria. Até {MAX_ATTACHMENTS} imagens, reduzidas automaticamente.</p>
         </div>
-        {error && <Notice tone="error">{error}</Notice>}
-        <div className="sticky bottom-0 -mx-5 -mb-5 flex justify-end gap-2 border-t border-line bg-surface px-5 py-3">
-          <button type="button" className="btn-ghost" onClick={onClose} disabled={busy}>Cancelar</button>
-          <button type="submit" className="btn-primary" disabled={busy}>{busy ? 'Salvando…' : submitLabel}</button>
-        </div>
+        {error && <Notice key={errorKey} tone="error">{error}</Notice>}
       </form>
     </Modal>
   )
