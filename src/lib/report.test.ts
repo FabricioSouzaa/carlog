@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Expense } from '../types'
-import { buildReportRows, defaultReportIds, reportSummary, toggleTypeSelection } from './report'
+import { buildReportRows, defaultReportIds, pruneSelectedPhotos, reportSummary, toggleTypeSelection } from './report'
 
 const exp = (over: Partial<Expense> & { id: string }): Expense => ({
   description: 'x',
@@ -72,5 +72,34 @@ describe('reportSummary', () => {
   })
   it('sem quilometragem em nenhum lançamento, não inventa km', () => {
     expect(reportSummary(buildReportRows(list, ['b'], [])).lastOdometer).toBeUndefined()
+  })
+})
+
+describe('pruneSelectedPhotos', () => {
+  it('foto de lançamento desmarcado sai da seleção (não volta marcada ao remarcar)', () => {
+    expect(pruneSelectedPhotos(list, ['b', 'd'], ['p1', 'p2'])).toEqual([])
+  })
+  it('foto de lançamento ainda marcado fica', () => {
+    expect(pruneSelectedPhotos(list, ['a'], ['p2'])).toEqual(['p2'])
+  })
+  it('ignora ids de foto que não existem mais', () => {
+    expect(pruneSelectedPhotos(list, ['a'], ['p1', 'fantasma'])).toEqual(['p1'])
+  })
+})
+
+describe('reportSummary: km mais recente', () => {
+  it('usa o km do lançamento mais recente, não o maior (km antigo digitado errado)', () => {
+    const typo = [
+      exp({ id: 'x', date: '2024-01-01', odometer: 1500000 }),
+      exp({ id: 'y', date: '2026-01-01', odometer: 150000 }),
+    ]
+    expect(reportSummary(buildReportRows(typo, ['x', 'y'], [])).lastOdometer).toBe(150000)
+  })
+  it('pula o lançamento mais recente se ele não tem km', () => {
+    const mixed = [
+      exp({ id: 'x', date: '2025-01-01', odometer: 140000 }),
+      exp({ id: 'y', date: '2026-01-01' }),
+    ]
+    expect(reportSummary(buildReportRows(mixed, ['x', 'y'], [])).lastOdometer).toBe(140000)
   })
 })

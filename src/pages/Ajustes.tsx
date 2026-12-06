@@ -1,5 +1,6 @@
 import { lazy, Suspense, useRef, useState } from 'react'
 import { CarsSection } from '../components/CarsSection'
+import { ErrorBoundary } from '../components/ErrorBoundary'
 import { PasswordForm } from '../components/PasswordForm'
 import { Notice } from '../components/Notice'
 import { validateBackup } from '../lib/backup'
@@ -219,9 +220,11 @@ export function Ajustes({ api, email, theme }: { api: DataApi; email: string; th
       </section>
 
       {reportOpen && (
-        <Suspense fallback={null}>
-          <SaleReport car={activeCar} categories={data.categories} expenses={data.expenses} onClose={() => setReportOpen(false)} />
-        </Suspense>
+        <ErrorBoundary message="Não foi possível abrir o relatório. Verifique a conexão e tente de novo.">
+          <Suspense fallback={null}>
+            <SaleReport car={activeCar} categories={data.categories} expenses={data.expenses} onClose={() => setReportOpen(false)} />
+          </Suspense>
+        </ErrorBoundary>
       )}
 
       <section className="card space-y-3">

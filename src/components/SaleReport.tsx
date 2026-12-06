@@ -2,9 +2,10 @@ import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { sortByDateDesc } from '../lib/calc'
 import { formatCurrency, formatDate, formatKm, todayISO } from '../lib/format'
-import { buildReportRows, defaultReportIds, reportSummary, toggleTypeSelection } from '../lib/report'
+import { buildReportRows, defaultReportIds, pruneSelectedPhotos, reportSummary, toggleTypeSelection } from '../lib/report'
 import { EXPENSE_TYPE_LABEL, type Car, type Category, type Expense, type ExpenseType } from '../types'
 import { StoredImage } from './StoredImage'
+import { useReportPhotos } from './useReportPhotos'
 
 const TYPES: ExpenseType[] = ['maintenance', 'upgrade', 'routine']
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
@@ -32,19 +33,26 @@ export function SaleReport({ car, categories, expenses, onClose }: Props) {
   const sorted = useMemo(() => sortByDateDesc(expenses), [expenses])
   const rows = useMemo(() => buildReportRows(expenses, selected, photoIds), [expenses, selected, photoIds])
   const summary = useMemo(() => reportSummary(rows), [rows])
+  const chosenPhotos = useMemo(() => rows.flatMap((r) => r.photoIds), [rows])
+  const photos = useReportPhotos(chosenPhotos, step === 'view')
   const categoryName = useMemo(() => new Map(categories.map((c) => [c.id, c.name])), [categories])
 
-  // a página de trás não rola enquanto o relatório está aberto; Esc fecha
+  // a página de trás não rola enquanto o relatório está aberto
   useEffect(() => {
     const prev = document.body.style.overflow
     document.body.style.overflow = 'hidden'
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    // Esc na pré-visualização volta à escolha (não perde a seleção, ex.: ao fechar o diálogo de impressão); na escolha, fecha
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      if (step === 'view') setStep('pick')
+      else onClose()
+    }
     window.addEventListener('keydown', onKey)
     return () => {
       document.body.style.overflow = prev
       window.removeEventListener('keydown', onKey)
     }
-  }, [onClose])
+  }, [onClose, step])
 
   // ao imprimir, o estilo de impressão esconde o app e deixa só o documento
   useEffect(() => {
@@ -53,7 +61,12 @@ export function SaleReport({ car, categories, expenses, onClose }: Props) {
     return () => document.body.classList.remove('printing-report')
   }, [step])
 
-  const toggleExpense = (id: string) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]))
+  // toda mudança de seleção tira as fotos dos lançamentos desmarcados: ao marcar de novo, a foto volta DESMARCADA
+  const changeSelection = (next: string[]) => {
+    setSelected(next)
+    setPhotoIds((p) => pruneSelectedPhotos(expenses, next, p))
+  }
+  const toggleExpense = (id: string) => changeSelection(selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id])
   const togglePhoto = (id: string) => setPhotoIds((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]))
 
   if (step === 'pick') {
@@ -81,7 +94,7 @@ export function SaleReport({ car, categories, expenses, onClose }: Props) {
                       type="button"
                       aria-pressed={on}
                       disabled={ofType.length === 0}
-                      onClick={() => setSelected((s) => toggleTypeSelection(expenses, s, t))}
+                      onClick={() => changeSelection(toggleTypeSelection(expenses, selected, t))}
                       className={`rounded-xl border px-3 py-2 text-sm font-medium disabled:opacity-40 ${
                         on ? 'border-blue-600 bg-wash text-wash-ink' : 'border-line-strong text-ink-soft'
                       }`}
@@ -163,7 +176,8 @@ export function SaleReport({ car, categories, expenses, onClose }: Props) {
     )
   }
 
-  // O documento é sempre claro (vai para o papel/PDF), por isso cores fixas e não os tokens do tema do app.
+  // O documento é sempre claro (vai para o papel/PDF), por isso cores fixas, inclusive nos botões da barra, e não os tokens do tema
+  // do app (`btn-outline` ficaria com texto claro sobre o fundo branco no tema escuro).
   const title = car ? [car.name, car.model, car.year].filter(Boolean).join(' · ') : 'Veículo'
   const period =
     summary.firstDate && summary.lastDate
@@ -178,10 +192,15 @@ export function SaleReport({ car, categories, expenses, onClose }: Props) {
         <button type="button" className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-800" onClick={() => setStep('pick')}>
           ← Voltar
         </button>
-        <button type="button" className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white" onClick={() => window.print()}>
-          Imprimir ou salvar PDF
+        <button type="button" className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60" onClick={() => window.print()} disabled={photos.loading}>
+          {photos.loading ? 'Carregando fotos…' : 'Imprimir ou salvar PDF'}
         </button>
       </div>
+      {photos.failed > 0 && (
+        <p className="report-noprint border-b border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-900">
+          {plural(photos.failed, 'foto não carregou e ficou', 'fotos não carregaram e ficaram')} de fora do relatório. Volte e abra de novo para tentar outra vez.
+        </p>
+      )}
       <article className="mx-auto max-w-3xl px-6 py-8 sm:px-10">
         <p className="text-xs font-semibold tracking-widest text-slate-500 uppercase">Carlog · histórico do veículo</p>
         <h1 className="font-display mt-1 text-3xl">{title}</h1>
@@ -214,7 +233,7 @@ export function SaleReport({ car, categories, expenses, onClose }: Props) {
         )}
 
         <ol className="mt-6">
-          {rows.map(({ expense: e, photoIds: photos }) => (
+          {rows.map(({ expense: e, photoIds: rowPhotos }) => (
             <li key={e.id} className="report-item border-b border-slate-200 py-4">
               <div className="flex items-start justify-between gap-4">
                 <div className="min-w-0">
@@ -227,11 +246,13 @@ export function SaleReport({ car, categories, expenses, onClose }: Props) {
                 {showAmounts && <p className="shrink-0 font-semibold tabular-nums">{formatCurrency(e.amount)}</p>}
               </div>
               {showNotes && e.notes && <p className="mt-1 text-sm text-slate-600">{e.notes}</p>}
-              {photos.length > 0 && (
+              {rowPhotos.length > 0 && (
                 <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
-                  {photos.map((id, i) => (
-                    <StoredImage key={id} id={id} alt={`Foto ${i + 1} de ${e.description}`} className="report-photo max-h-64 w-full rounded-lg border border-slate-200 object-contain" />
-                  ))}
+                  {rowPhotos.map((id, i) =>
+                    photos.urls[id] ? (
+                      <img key={id} src={photos.urls[id]} alt={`Foto ${i + 1} de ${e.description}`} className="report-photo max-h-64 w-full rounded-lg border border-slate-200 object-contain" />
+                    ) : null,
+                  )}
                 </div>
               )}
             </li>

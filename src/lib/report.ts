@@ -22,6 +22,16 @@ export function toggleTypeSelection(expenses: Expense[], selected: string[], typ
   return [...chosen]
 }
 
+/**
+ * Mantém só as fotos de lançamentos que continuam selecionados. Chamada sempre que a seleção muda: foto de um lançamento
+ * desmarcado volta a ficar desmarcada se ele for marcado de novo (nenhuma foto entra sem escolha explícita).
+ */
+export function pruneSelectedPhotos(expenses: Expense[], selectedIds: string[], photoIds: string[]): string[] {
+  const chosen = new Set(selectedIds)
+  const allowed = new Set(expenses.filter((e) => chosen.has(e.id)).flatMap((e) => e.attachments ?? []))
+  return photoIds.filter((id) => allowed.has(id))
+}
+
 export interface ReportRow {
   expense: Expense
   /** só as fotos que o dono marcou (nenhuma vem marcada) */
@@ -45,14 +55,15 @@ export interface ReportSummary {
   byType: Record<ExpenseType, number>
   firstDate?: string
   lastDate?: string
-  /** maior quilometragem entre os lançamentos escolhidos */
+  /** km do lançamento mais recente que tem quilometragem (um km antigo digitado errado não vira o "mais recente") */
   lastOdometer?: number
 }
 
 export function reportSummary(rows: ReportRow[]): ReportSummary {
   const expenses = rows.map((r) => r.expense)
   const dates = expenses.map((e) => e.date).sort()
-  const odometers = expenses.flatMap((e) => (e.odometer != null ? [e.odometer] : []))
+  // `rows` já vem do mais antigo para o mais novo: o último com km é o mais recente
+  const lastWithKm = [...expenses].reverse().find((e) => e.odometer != null)
   return {
     count: rows.length,
     photos: rows.reduce((n, r) => n + r.photoIds.length, 0),
@@ -60,6 +71,6 @@ export function reportSummary(rows: ReportRow[]): ReportSummary {
     byType: totalByType(expenses),
     firstDate: dates[0],
     lastDate: dates[dates.length - 1],
-    lastOdometer: odometers.length ? Math.max(...odometers) : undefined,
+    lastOdometer: lastWithKm?.odometer,
   }
 }
