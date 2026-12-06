@@ -43,9 +43,17 @@ export async function fetchAll(): Promise<AppData> {
   }
 }
 
-/** Cria ou atualiza a série (mesmo id a cada tentativa: reenviar não duplica). O carro de uma série só muda por `moveToCar`. */
-export async function upsertService(s: Service): Promise<void> {
-  check(await supabase.from('services').upsert(serviceToRow(s), { onConflict: 'id' }))
+/**
+ * Grava a série. Nova: cria (mesmo id a cada tentativa, então reenviar não duplica). Existente: só nome e intervalos, NUNCA o carro,
+ * que só muda por `moveToCar` (um aparelho desatualizado não desfaz uma mudança de carro feita em outro).
+ */
+export async function saveService(s: Service, isNew: boolean): Promise<void> {
+  if (isNew) {
+    check(await supabase.from('services').upsert(serviceToRow(s), { onConflict: 'id' }))
+    return
+  }
+  const { id, car_id: _car, ...row } = serviceToRow(s)
+  check(await supabase.from('services').update(row).eq('id', id))
 }
 
 export async function insertServices(list: Service[]): Promise<void> {

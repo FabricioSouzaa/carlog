@@ -38,7 +38,7 @@ function splitService(input: ExpenseInput, carId: string, services: Service[]) {
   const existing = draft ? services.find((s) => s.id === draft.id) : undefined
   // a série existente fica no carro dela; só a nova nasce no carro do gasto
   const service: Service | undefined = draft ? { ...draft, carId: existing?.carId ?? carId } : undefined
-  return { rest, service, serviceId: service?.id ?? input.serviceId }
+  return { rest, service, isNewService: draft !== undefined && !existing, serviceId: service?.id ?? input.serviceId }
 }
 const upsertLocalService = (list: Service[], service?: Service) => (service ? [...list.filter((s) => s.id !== service.id), service] : list)
 
@@ -129,11 +129,11 @@ export function useData(userId: string) {
     async (input: ExpenseInput): Promise<void> => {
       const carId = input.carId ?? activeCarRef.current
       if (!carId) throw new AppError(NO_CAR)
-      const { rest, service, serviceId } = splitService(input, carId, dataRef.current.services)
+      const { rest, service, isNewService, serviceId } = splitService(input, carId, dataRef.current.services)
       const expense: Expense = { ...rest, serviceId, carId, id: input.id ?? newId(), createdAt: input.createdAt ?? new Date().toISOString() }
       // a série vai antes do gasto (a chave estrangeira exige); gravar a série de novo com o mesmo id é seguro
       const write = afterCars(async () => {
-        if (service) await remote.upsertService(service)
+        if (service) await remote.saveService(service, isNewService)
         await insertOnce(remote.insertExpenses([expense]))
       })
       await cleanupOnError(write, () => dropPhotos(expense.attachments))
@@ -146,13 +146,13 @@ export function useData(userId: string) {
     async (id: string, input: ExpenseInput): Promise<void> => {
       const prev = dataRef.current.expenses.find((e) => e.id === id)
       if (!prev) throw new AppError('Esse gasto não existe mais. Recarregue a página.')
-      const { rest, service, serviceId } = splitService(input, prev.carId, dataRef.current.services)
+      const { rest, service, isNewService, serviceId } = splitService(input, prev.carId, dataRef.current.services)
       const next: Expense = { ...prev, ...rest, serviceId, id, createdAt: prev.createdAt, carId: input.carId ?? prev.carId }
       // fotos tiradas do gasto só são apagadas depois de o banco confirmar a gravação
       const { added, removed } = diffAttachments(prev.attachments, next.attachments)
       // fotos novas (enviadas antes de gravar) saem se o banco recusar; as tiradas só saem se ele aceitar
       const write = async () => {
-        if (service) await remote.upsertService(service)
+        if (service) await remote.saveService(service, isNewService)
         await remote.updateExpense(next)
       }
       await thenCleanup(cleanupOnError(write(), () => dropPhotos(added)), () => dropPhotos(removed))

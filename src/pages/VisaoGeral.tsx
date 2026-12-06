@@ -114,6 +114,8 @@ export function VisaoGeral({ api }: { api: DataApi }) {
             categoryId: repeating.categoryId,
             type: repeating.type,
             serviceId: repeating.serviceId,
+            // sugestão: o km atual do carro (sem km no novo gasto, o cartão não consegue calcular o próximo vencimento)
+            odometer: stats.odometer?.km,
           }}
           onSubmit={(input) => api.addExpense(input)}
           onClose={() => setRepeating(null)}
