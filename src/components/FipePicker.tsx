@@ -5,21 +5,32 @@ import { Modal } from './ui'
 import { Notice } from './Notice'
 import { useFormError } from '../useFormError'
 
+type Options = { items: FipeOption[]; loading: boolean; failed: boolean }
+type Done = { key: string | null; items: FipeOption[]; failed: boolean }
+const NONE: Options = { items: [], loading: false, failed: false }
+
 /** Pede um tipo de lista (marcas, modelos ou anos) à FIPE e guarda o resultado; trata falha e troca de escolha. */
-function useOptions(key: string | null, load: (s: AbortSignal) => Promise<FipeOption[]>) {
-  const [state, setState] = useState<{ items: FipeOption[]; loading: boolean; failed: boolean }>({ items: [], loading: false, failed: false })
+function useOptions(key: string | null, load: (s: AbortSignal) => Promise<FipeOption[]>): Options {
+  // só o resultado do último pedido concluído; sem `key` igual ao atual, ainda está carregando (derivado na renderização)
+  const [done, setDone] = useState<Done>({ key: null, items: [], failed: false })
+  // pedido novo (ou volta ao mesmo): zera o resultado antigo na própria renderização, para não mostrar lista ou erro velhos como se fossem atuais
+  const [lastKey, setLastKey] = useState(key)
+  if (key !== lastKey) {
+    setLastKey(key)
+    setDone({ key: null, items: [], failed: false })
+  }
   useEffect(() => {
-    if (key === null) return setState({ items: [], loading: false, failed: false })
+    if (key === null) return
     const ctl = new AbortController()
-    setState({ items: [], loading: true, failed: false })
     load(ctl.signal)
-      .then((items) => !ctl.signal.aborted && setState({ items, loading: false, failed: false }))
-      .catch(() => !ctl.signal.aborted && setState({ items: [], loading: false, failed: true }))
+      .then((items) => !ctl.signal.aborted && setDone({ key, items, failed: false }))
+      .catch(() => !ctl.signal.aborted && setDone({ key, items: [], failed: true }))
     return () => ctl.abort()
     // `key` identifica o pedido; `load` muda a cada render e não deve disparar de novo
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key])
-  return state
+  if (key === null) return NONE
+  return done.key === key ? { items: done.items, loading: false, failed: done.failed } : { items: [], loading: true, failed: false }
 }
 
 /** Escolha em cascata marca → modelo → ano; ao confirmar, busca o valor atual e devolve o vínculo pronto. */
