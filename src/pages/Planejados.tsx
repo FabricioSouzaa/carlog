@@ -120,6 +120,7 @@ export function Planejados({ api }: { api: DataApi }) {
       {editing && (
         <PlannedForm
           categories={data.categories}
+          cars={editing === 'new' ? undefined : data.cars}
           initial={editing === 'new' ? undefined : editing}
           onSubmit={(input) => (editing === 'new' ? api.addPlanned(input) : api.updatePlanned(editing.id, input))}
           onClose={() => setEditing(null)}

@@ -5,7 +5,8 @@ import { newId } from '../lib/id'
 import { DESCRIPTION_MAX, MAX_ATTACHMENTS, NOTES_MAX } from '../lib/limits'
 import { deleteImage, saveImage } from '../storage/images'
 import type { ExpenseInput } from '../useData'
-import { EXPENSE_TYPE_HINT, EXPENSE_TYPE_LABEL, type Category, type ExpenseType } from '../types'
+import { EXPENSE_TYPE_HINT, EXPENSE_TYPE_LABEL, type Car, type Category, type ExpenseType } from '../types'
+import { CarField } from './CarField'
 import { StoredImage } from './StoredImage'
 import { Modal } from './ui'
 
@@ -21,12 +22,15 @@ interface Props {
   title: string
   submitLabel?: string
   categories: Category[]
+  /** Só ao editar: com 2+ carros, mostra a escolha do carro (mudar move o gasto). */
+  cars?: Car[]
   initial?: Partial<ExpenseInput>
   onSubmit: (input: ExpenseInput) => void
   onClose: () => void
 }
 
-export function ExpenseForm({ title, submitLabel = 'Salvar', categories, initial, onSubmit, onClose }: Props) {
+export function ExpenseForm({ title, submitLabel = 'Salvar', categories, cars, initial, onSubmit, onClose }: Props) {
+  const [carId, setCarId] = useState(initial?.carId ?? '')
   const [description, setDescription] = useState(initial?.description ?? '')
   const [amount, setAmount] = useState(initial?.amount != null ? String(initial.amount).replace('.', ',') : '')
   const [date, setDate] = useState(initial?.date ?? todayISO())
@@ -105,6 +109,7 @@ export function ExpenseForm({ title, submitLabel = 'Salvar', categories, initial
       odometer: km,
       notes: notes.trim() || undefined,
       attachments: attachments.length > 0 ? attachments : undefined,
+      carId: cars && initial?.carId ? carId : undefined,
     })
     // as fotos removidas na edição são apagadas por useData.updateExpense, só depois de o banco confirmar
     onClose()
@@ -124,6 +129,7 @@ export function ExpenseForm({ title, submitLabel = 'Salvar', categories, initial
           <label className="label" htmlFor="desc">Descrição</label>
           <input id="desc" className="input" maxLength={DESCRIPTION_MAX} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Ex.: Troca de óleo" />
         </div>
+        {cars && initial?.carId && <CarField id="car" cars={cars} value={carId} original={initial.carId} onChange={setCarId} />}
         <div className="grid grid-cols-2 gap-3 [&>*]:min-w-0">
           <div>
             <label className="label" htmlFor="date">Data</label>

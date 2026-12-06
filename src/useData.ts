@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { diffAttachments } from './lib/attachments'
-import { deleteCarBlocker, forCar, resolveActiveCarId } from './lib/cars'
+import { deleteCarBlocker, forCar, linkedToMove, resolveActiveCarId } from './lib/cars'
 import { newId } from './lib/id'
 import { importInto, type ImportResult } from './storage/backup'
 import { cleanupOnError, thenCleanup } from './storage/cleanup'
@@ -124,13 +124,23 @@ export function useData(userId: string) {
       const prev = dataRef.current.expenses.find((e) => e.id === id)
       if (!prev) return
       const next: Expense = { ...prev, ...input, carId: input.carId ?? prev.carId }
-      setData((d) => ({ ...d, expenses: d.expenses.map((e) => (e.id === id ? next : e)) }))
+      // mudou de carro: o planejado ligado a este gasto vai junto
+      const moved = next.carId !== prev.carId
+      const { plannedIds } = moved ? linkedToMove(dataRef.current.expenses, dataRef.current.planned, { kind: 'expense', id }) : { plannedIds: [] as string[] }
+      const movedPlanned = dataRef.current.planned.filter((p) => plannedIds.includes(p.id)).map((p) => ({ ...p, carId: next.carId }))
+      setData((d) => ({
+        ...d,
+        expenses: d.expenses.map((e) => (e.id === id ? next : e)),
+        planned: d.planned.map((p) => movedPlanned.find((m) => m.id === p.id) ?? p),
+      }))
       // fotos tiradas do gasto só são apagadas depois de o banco confirmar a gravação
       const { added, removed } = diffAttachments(prev.attachments, next.attachments)
       // fotos novas (enviadas antes de gravar) saem se o banco recusar; as tiradas só saem se ele aceitar
-      persist(thenCleanup(cleanupOnError(remote.updateExpense(next), () => dropPhotos(added)), () => dropPhotos(removed)))
+      const write = moved ? afterCars(() => remote.updateExpense(next)) : remote.updateExpense(next)
+      persist(thenCleanup(cleanupOnError(write, () => dropPhotos(added)), () => dropPhotos(removed)))
+      movedPlanned.forEach((p) => persist(afterCars(() => remote.updatePlanned(p))))
     },
-    [persist],
+    [persist, afterCars],
   )
 
   const deleteExpense = useCallback(
@@ -164,10 +174,19 @@ export function useData(userId: string) {
       const prev = dataRef.current.planned.find((p) => p.id === id)
       if (!prev) return
       const next: PlannedExpense = { ...prev, ...input, carId: input.carId ?? prev.carId }
-      setData((d) => ({ ...d, planned: d.planned.map((p) => (p.id === id ? next : p)) }))
-      persist(remote.updatePlanned(next))
+      // mudou de carro: o gasto que este planejado gerou vai junto
+      const moved = next.carId !== prev.carId
+      const { expenseIds } = moved ? linkedToMove(dataRef.current.expenses, dataRef.current.planned, { kind: 'planned', id }) : { expenseIds: [] as string[] }
+      const movedExpenses = dataRef.current.expenses.filter((e) => expenseIds.includes(e.id)).map((e) => ({ ...e, carId: next.carId }))
+      setData((d) => ({
+        ...d,
+        planned: d.planned.map((p) => (p.id === id ? next : p)),
+        expenses: d.expenses.map((e) => movedExpenses.find((m) => m.id === e.id) ?? e),
+      }))
+      persist(moved ? afterCars(() => remote.updatePlanned(next)) : remote.updatePlanned(next))
+      movedExpenses.forEach((e) => persist(afterCars(() => remote.updateExpense(e))))
     },
-    [persist],
+    [persist, afterCars],
   )
 
   const deletePlanned = useCallback(
@@ -262,9 +281,9 @@ export function useData(userId: string) {
 
   /** Adiciona dados (backup ou migração) à conta e recarrega. */
   const importData = useCallback(
-    async (source: BackupData, opts?: { withLegacyImages?: boolean }): Promise<ImportResult> => {
-      // quem vem sem carro (backup antigo) cai no carro ativo
-      const result = await importInto(source, { ...opts, carId: activeCarRef.current })
+    async (source: BackupData, opts?: { withLegacyImages?: boolean; carId?: string }): Promise<ImportResult> => {
+      // quem vem sem carro (backup antigo) cai no carro escolhido; sem escolha, no carro ativo
+      const result = await importInto(source, { ...opts, carId: opts?.carId ?? activeCarRef.current })
       await refresh()
       return result
     },
