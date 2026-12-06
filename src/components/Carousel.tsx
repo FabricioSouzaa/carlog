@@ -26,6 +26,8 @@ export function Carousel({ photos, initialIndex = 0, onIndexChange, onImageError
   const indexRef = useRef(index)
   const settleUntil = useRef(0)
   const settleTimer = useRef(0)
+  // declarada antes do efeito do ResizeObserver, que a usa; recebe a versão atual de `syncIndex` a cada renderização
+  const syncRef = useRef<() => void>(() => {})
   useLayoutEffect(() => {
     indexRef.current = index
   }, [index])
@@ -59,7 +61,6 @@ export function Carousel({ photos, initialIndex = 0, onIndexChange, onImageError
       onIndexChange?.(next)
     }
   }
-  const syncRef = useRef(syncIndex)
   useLayoutEffect(() => {
     syncRef.current = syncIndex
   })

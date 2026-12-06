@@ -15,14 +15,18 @@ export function FipeCard({ carName, fipe }: { carName: string; fipe?: FipeLink }
 
   useEffect(() => {
     if (!fipe) return
-    const hit = cache.get(key)
-    if (hit && Date.now() - hit.at < TTL_MS) return setState({ key, quote: hit.quote })
     const ctl = new AbortController()
-    getQuote(fipe, ctl.signal)
-      .then((quote) => {
-        cache.set(key, { at: Date.now(), quote })
-        if (!ctl.signal.aborted) setState({ key, quote })
-      })
+    // do cache ou da rede, o estado só muda quando a resposta chega (não direto no efeito)
+    const hit = cache.get(key)
+    const request =
+      hit && Date.now() - hit.at < TTL_MS
+        ? Promise.resolve(hit.quote)
+        : getQuote(fipe, ctl.signal).then((quote) => {
+            cache.set(key, { at: Date.now(), quote })
+            return quote
+          })
+    request
+      .then((quote) => !ctl.signal.aborted && setState({ key, quote }))
       .catch(() => !ctl.signal.aborted && setState({ key, failed: true }))
     return () => ctl.abort()
     // o vínculo só muda quando o código muda
@@ -32,15 +36,16 @@ export function FipeCard({ carName, fipe }: { carName: string; fipe?: FipeLink }
   // meses anteriores: não bloqueiam o valor atual e, se falharem, só somem
   useEffect(() => {
     if (!fipe) return
-    const hit = pastCache.get(key)
-    if (hit && Date.now() - hit.at < TTL_MS) return setPast({ key, points: hit.points })
     const ctl = new AbortController()
-    getPastMonths(fipe, ctl.signal)
-      .then((points) => {
-        pastCache.set(key, { at: Date.now(), points })
-        if (!ctl.signal.aborted) setPast({ key, points })
-      })
-      .catch(() => {})
+    const hit = pastCache.get(key)
+    const request =
+      hit && Date.now() - hit.at < TTL_MS
+        ? Promise.resolve(hit.points)
+        : getPastMonths(fipe, ctl.signal).then((points) => {
+            pastCache.set(key, { at: Date.now(), points })
+            return points
+          })
+    request.then((points) => !ctl.signal.aborted && setPast({ key, points })).catch(() => {})
     return () => ctl.abort()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key])
