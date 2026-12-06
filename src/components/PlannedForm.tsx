@@ -55,7 +55,7 @@ export function PlannedForm({ categories, cars, initial, onSubmit, onClose }: Pr
       type,
       priority,
       notes: notes.trim() || undefined,
-      carId: cars && initial ? carId : undefined,
+      carId: cars ? carId : undefined,
     })
     onClose()
   }
@@ -67,7 +67,7 @@ export function PlannedForm({ categories, cars, initial, onSubmit, onClose }: Pr
           <label className="label" htmlFor="p-desc">O que você quer fazer?</label>
           <input id="p-desc" className="input" maxLength={DESCRIPTION_MAX} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Ex.: Trocar faróis para LED" autoFocus />
         </div>
-        {cars && initial && <CarField id="p-car" cars={cars} value={carId} original={initial.carId} onChange={setCarId} />}
+        {cars && <CarField id="p-car" cars={cars} value={carId} original={initial?.carId} linked={initial?.expenseId ? 'o gasto gerado por ele' : undefined} onChange={setCarId} />}
         <div className="grid grid-cols-2 gap-3 [&>*]:min-w-0">
           <div>
             <label className="label" htmlFor="p-est">Valor estimado</label>

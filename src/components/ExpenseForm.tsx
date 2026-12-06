@@ -22,14 +22,16 @@ interface Props {
   title: string
   submitLabel?: string
   categories: Category[]
-  /** Só ao editar: com 2+ carros, mostra a escolha do carro (mudar move o gasto). */
+  /** Só ao editar (quem cria ou realiza um planejado não passa): mostra a escolha do carro, e mudar move o gasto. */
   cars?: Car[]
+  /** Há um planejado ligado a este gasto: ele vai junto se o carro mudar. */
+  hasPlanned?: boolean
   initial?: Partial<ExpenseInput>
   onSubmit: (input: ExpenseInput) => void
   onClose: () => void
 }
 
-export function ExpenseForm({ title, submitLabel = 'Salvar', categories, cars, initial, onSubmit, onClose }: Props) {
+export function ExpenseForm({ title, submitLabel = 'Salvar', categories, cars, hasPlanned, initial, onSubmit, onClose }: Props) {
   const [carId, setCarId] = useState(initial?.carId ?? '')
   const [description, setDescription] = useState(initial?.description ?? '')
   const [amount, setAmount] = useState(initial?.amount != null ? String(initial.amount).replace('.', ',') : '')
@@ -109,7 +111,7 @@ export function ExpenseForm({ title, submitLabel = 'Salvar', categories, cars, i
       odometer: km,
       notes: notes.trim() || undefined,
       attachments: attachments.length > 0 ? attachments : undefined,
-      carId: cars && initial?.carId ? carId : undefined,
+      carId: cars ? carId : undefined,
     })
     // as fotos removidas na edição são apagadas por useData.updateExpense, só depois de o banco confirmar
     onClose()
@@ -129,7 +131,7 @@ export function ExpenseForm({ title, submitLabel = 'Salvar', categories, cars, i
           <label className="label" htmlFor="desc">Descrição</label>
           <input id="desc" className="input" maxLength={DESCRIPTION_MAX} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Ex.: Troca de óleo" />
         </div>
-        {cars && initial?.carId && <CarField id="car" cars={cars} value={carId} original={initial.carId} onChange={setCarId} />}
+        {cars && <CarField id="car" cars={cars} value={carId} original={initial?.carId} linked={hasPlanned ? 'o planejado que o originou' : undefined} onChange={setCarId} />}
         <div className="grid grid-cols-2 gap-3 [&>*]:min-w-0">
           <div>
             <label className="label" htmlFor="date">Data</label>

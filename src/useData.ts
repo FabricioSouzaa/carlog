@@ -136,9 +136,9 @@ export function useData(userId: string) {
       // fotos tiradas do gasto só são apagadas depois de o banco confirmar a gravação
       const { added, removed } = diffAttachments(prev.attachments, next.attachments)
       // fotos novas (enviadas antes de gravar) saem se o banco recusar; as tiradas só saem se ele aceitar
-      const write = moved ? afterCars(() => remote.updateExpense(next)) : remote.updateExpense(next)
-      persist(thenCleanup(cleanupOnError(write, () => dropPhotos(added)), () => dropPhotos(removed)))
-      movedPlanned.forEach((p) => persist(afterCars(() => remote.updatePlanned(p))))
+      persist(thenCleanup(cleanupOnError(remote.updateExpense(next), () => dropPhotos(added)), () => dropPhotos(removed)))
+      // a mudança de carro é uma chamada à parte (atômica, leva o par ligado); espera o carro novo chegar ao banco
+      if (moved) persist(afterCars(() => remote.moveToCar('expense', id, next.carId)))
     },
     [persist, afterCars],
   )
@@ -183,8 +183,8 @@ export function useData(userId: string) {
         planned: d.planned.map((p) => (p.id === id ? next : p)),
         expenses: d.expenses.map((e) => movedExpenses.find((m) => m.id === e.id) ?? e),
       }))
-      persist(moved ? afterCars(() => remote.updatePlanned(next)) : remote.updatePlanned(next))
-      movedExpenses.forEach((e) => persist(afterCars(() => remote.updateExpense(e))))
+      persist(remote.updatePlanned(next))
+      if (moved) persist(afterCars(() => remote.moveToCar('planned', id, next.carId)))
     },
     [persist, afterCars],
   )

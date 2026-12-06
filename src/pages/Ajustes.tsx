@@ -176,7 +176,7 @@ export function Ajustes({ api, email, theme }: { api: DataApi; email: string; th
         <section className="card space-y-3 border-blue-300 night:border-blue-800">
           <h2 className="font-semibold">Dados deste navegador</h2>
           <p className="muted">
-            Encontrei {legacy.expenses.length} gastos e {legacy.planned.length} planejados salvos só neste aparelho. Envie para a sua conta para vê-los em todos os dispositivos. Nada é apagado daqui.
+            Encontrei {legacy.expenses.length} gastos e {legacy.planned.length} planejados salvos só neste aparelho. Envie para a sua conta para vê-los em todos os dispositivos. Nada é apagado daqui.{data.cars.length > 1 && importCarName && <> Os itens entram em &quot;{importCarName}&quot; (escolha em Backup dos dados, abaixo).</>}
           </p>
           <button type="button" className="btn-primary" onClick={migrateLegacy} disabled={busy}>{busy ? 'Enviando…' : 'Enviar para minha conta'}</button>
         </section>
