@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { AppError } from './lib/appError'
 import { diffAttachments } from './lib/attachments'
 import { deleteCarBlocker, forCar, linkedToMove, resolveActiveCarId } from './lib/cars'
 import { newId } from './lib/id'
@@ -9,8 +10,8 @@ import * as remote from './storage/remote'
 import type { AppData, BackupData, Car, Expense, PlannedExpense } from './types'
 
 // `carId` é opcional na entrada: sem ele, o lançamento vai para o carro ativo.
-// `id` (só ao criar) vem do formulário e fica o mesmo a cada tentativa: reenviar depois de uma falha de rede não duplica o lançamento.
-export type ExpenseInput = Omit<Expense, 'id' | 'createdAt' | 'carId'> & { id?: string; carId?: string }
+// `id` e `createdAt` (só ao criar) vêm do formulário e ficam os mesmos a cada tentativa: reenviar depois de uma falha de rede não duplica o lançamento e o payload é idêntico.
+export type ExpenseInput = Omit<Expense, 'id' | 'createdAt' | 'carId'> & { id?: string; createdAt?: string; carId?: string }
 export type PlannedInput = Omit<PlannedExpense, 'id' | 'status' | 'expenseId' | 'carId'> & { id?: string; carId?: string }
 export type CarInput = Omit<Car, 'id'>
 
@@ -114,8 +115,8 @@ export function useData(userId: string) {
   const addExpense = useCallback(
     async (input: ExpenseInput): Promise<void> => {
       const carId = input.carId ?? activeCarRef.current
-      if (!carId) throw new Error(NO_CAR)
-      const expense: Expense = { ...input, carId, id: input.id ?? newId(), createdAt: new Date().toISOString() }
+      if (!carId) throw new AppError(NO_CAR)
+      const expense: Expense = { ...input, carId, id: input.id ?? newId(), createdAt: input.createdAt ?? new Date().toISOString() }
       await cleanupOnError(insertOnce(afterCars(() => remote.insertExpenses([expense]))), () => dropPhotos(expense.attachments))
       setData((d) => ({ ...d, expenses: [...d.expenses.filter((e) => e.id !== expense.id), expense] }))
     },
@@ -125,20 +126,22 @@ export function useData(userId: string) {
   const updateExpense = useCallback(
     async (id: string, input: ExpenseInput): Promise<void> => {
       const prev = dataRef.current.expenses.find((e) => e.id === id)
-      if (!prev) throw new Error('Esse gasto não existe mais. Recarregue a página.')
-      const next: Expense = { ...prev, ...input, id, carId: input.carId ?? prev.carId }
+      if (!prev) throw new AppError('Esse gasto não existe mais. Recarregue a página.')
+      const next: Expense = { ...prev, ...input, id, createdAt: prev.createdAt, carId: input.carId ?? prev.carId }
       // fotos tiradas do gasto só são apagadas depois de o banco confirmar a gravação
       const { added, removed } = diffAttachments(prev.attachments, next.attachments)
       // fotos novas (enviadas antes de gravar) saem se o banco recusar; as tiradas só saem se ele aceitar
       await thenCleanup(cleanupOnError(remote.updateExpense(next), () => dropPhotos(added)), () => dropPhotos(removed))
+      // a edição já está no banco: a tela mostra o que foi gravado (ainda no carro antigo) antes da mudança de carro, que pode falhar
+      setData((d) => ({ ...d, expenses: d.expenses.map((e) => (e.id === id ? { ...next, carId: prev.carId } : e)) }))
       // a mudança de carro é uma chamada à parte (atômica, leva o par ligado); espera o carro novo chegar ao banco
-      const moved = next.carId !== prev.carId
-      if (moved) await afterCars(() => remote.moveToCar('expense', id, next.carId))
-      // mudou de carro: o planejado ligado a este gasto vai junto
-      const { plannedIds } = moved ? linkedToMove(dataRef.current.expenses, dataRef.current.planned, { kind: 'expense', id }) : { plannedIds: [] as string[] }
+      if (next.carId === prev.carId) return
+      await afterCars(() => remote.moveToCar('expense', id, next.carId))
+      // o planejado ligado a este gasto foi junto
+      const { plannedIds } = linkedToMove(dataRef.current.expenses, dataRef.current.planned, { kind: 'expense', id })
       setData((d) => ({
         ...d,
-        expenses: d.expenses.map((e) => (e.id === id ? next : e)),
+        expenses: d.expenses.map((e) => (e.id === id ? { ...e, carId: next.carId } : e)),
         planned: d.planned.map((p) => (plannedIds.includes(p.id) ? { ...p, carId: next.carId } : p)),
       }))
     },
@@ -163,7 +166,7 @@ export function useData(userId: string) {
   const addPlanned = useCallback(
     async (input: PlannedInput): Promise<void> => {
       const carId = input.carId ?? activeCarRef.current
-      if (!carId) throw new Error(NO_CAR)
+      if (!carId) throw new AppError(NO_CAR)
       const item: PlannedExpense = { ...input, carId, id: input.id ?? newId(), status: 'planned' }
       await insertOnce(afterCars(() => remote.insertPlanned([item])))
       setData((d) => ({ ...d, planned: [...d.planned.filter((p) => p.id !== item.id), item] }))
@@ -174,16 +177,18 @@ export function useData(userId: string) {
   const updatePlanned = useCallback(
     async (id: string, input: PlannedInput): Promise<void> => {
       const prev = dataRef.current.planned.find((p) => p.id === id)
-      if (!prev) throw new Error('Esse planejado não existe mais. Recarregue a página.')
+      if (!prev) throw new AppError('Esse planejado não existe mais. Recarregue a página.')
       const next: PlannedExpense = { ...prev, ...input, id, carId: input.carId ?? prev.carId }
       await remote.updatePlanned(next)
-      // mudou de carro: o gasto que este planejado gerou vai junto
-      const moved = next.carId !== prev.carId
-      if (moved) await afterCars(() => remote.moveToCar('planned', id, next.carId))
-      const { expenseIds } = moved ? linkedToMove(dataRef.current.expenses, dataRef.current.planned, { kind: 'planned', id }) : { expenseIds: [] as string[] }
+      // a edição já está no banco: a tela mostra o que foi gravado (ainda no carro antigo) antes da mudança de carro, que pode falhar
+      setData((d) => ({ ...d, planned: d.planned.map((p) => (p.id === id ? { ...next, carId: prev.carId } : p)) }))
+      if (next.carId === prev.carId) return
+      await afterCars(() => remote.moveToCar('planned', id, next.carId))
+      // o gasto que este planejado gerou foi junto
+      const { expenseIds } = linkedToMove(dataRef.current.expenses, dataRef.current.planned, { kind: 'planned', id })
       setData((d) => ({
         ...d,
-        planned: d.planned.map((p) => (p.id === id ? next : p)),
+        planned: d.planned.map((p) => (p.id === id ? { ...p, carId: next.carId } : p)),
         expenses: d.expenses.map((e) => (expenseIds.includes(e.id) ? { ...e, carId: next.carId } : e)),
       }))
     },
@@ -203,8 +208,8 @@ export function useData(userId: string) {
     async (plannedId: string, input: ExpenseInput): Promise<void> => {
       // o banco copia o carro do planejado para o gasto (o cliente não escolhe): o estado local faz o mesmo
       const planned = dataRef.current.planned.find((p) => p.id === plannedId)
-      if (!planned) throw new Error('Esse planejado não existe mais. Recarregue a página.')
-      const expense: Expense = { ...input, carId: planned.carId, id: input.id ?? newId(), createdAt: new Date().toISOString() }
+      if (!planned) throw new AppError('Esse planejado não existe mais. Recarregue a página.')
+      const expense: Expense = { ...input, carId: planned.carId, id: input.id ?? newId(), createdAt: input.createdAt ?? new Date().toISOString() }
       await cleanupOnError(remote.completePlanned(plannedId, expense), () => dropPhotos(expense.attachments))
       setData((d) => ({
         ...d,

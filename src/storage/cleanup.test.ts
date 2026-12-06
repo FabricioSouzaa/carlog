@@ -54,10 +54,11 @@ describe('cleanupOnError', () => {
 
 describe('insertOnce', () => {
   it('chave duplicada vale como sucesso (a tentativa anterior já gravou)', async () => {
-    await expect(insertOnce(Promise.reject(Object.assign(new Error('duplicate key'), { code: '23505' })))).resolves.toBeUndefined()
+    await expect(insertOnce(Promise.reject(Object.assign(new Error('duplicate key value violates unique constraint "expenses_pkey"'), { code: '23505' })))).resolves.toBeUndefined()
   })
   it('outras recusas e falhas de rede seguem como erro', async () => {
     await expect(insertOnce(Promise.reject(Object.assign(new Error('check'), { code: '23514' })))).rejects.toThrow('check')
+    await expect(insertOnce(Promise.reject(Object.assign(new Error('violates unique constraint "outro_idx"'), { code: '23505' })))).rejects.toThrow('outro_idx')
     await expect(insertOnce(Promise.reject(new Error('Failed to fetch')))).rejects.toThrow('fetch')
   })
   it('sucesso passa direto', async () => {

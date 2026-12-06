@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
+import { saveErrorMessage } from '../lib/appError'
 import { compressImage } from '../lib/image'
 import { parseMoney, todayISO } from '../lib/format'
 import { newId } from '../lib/id'
@@ -18,6 +19,8 @@ interface NewPhoto {
   url: string // object URL só para a prévia
 }
 
+const noop = () => {} // durante o envio o formulário não fecha: a falha precisa aparecer aqui
+
 interface Props {
   title: string
   submitLabel?: string
@@ -36,6 +39,7 @@ export function ExpenseForm({ title, submitLabel = 'Salvar', categories, cars, h
   const [carId, setCarId] = useState(initial?.carId ?? '')
   // o mesmo id a cada tentativa de salvar: reenviar depois de uma falha de rede não duplica o gasto
   const [draftId] = useState(newId)
+  const [draftAt] = useState(() => new Date().toISOString())
   const [description, setDescription] = useState(initial?.description ?? '')
   const [amount, setAmount] = useState(initial?.amount != null ? String(initial.amount).replace('.', ',') : '')
   const [date, setDate] = useState(initial?.date ?? todayISO())
@@ -109,6 +113,7 @@ export function ExpenseForm({ title, submitLabel = 'Salvar', categories, cars, h
     try {
       await onSubmit({
         id: draftId,
+        createdAt: draftAt,
         description: description.trim(),
         amount: value,
         date,
@@ -119,17 +124,17 @@ export function ExpenseForm({ title, submitLabel = 'Salvar', categories, cars, h
         attachments: attachments.length > 0 ? attachments : undefined,
         carId: cars ? carId : undefined,
       })
-    } catch {
+    } catch (e) {
       // nada foi perdido: o formulário e as fotos continuam aqui para tentar de novo
       setBusy(false)
-      return setError('Não foi possível salvar agora. Verifique a conexão e toque em salvar de novo: o que você digitou foi mantido.')
+      return setError(saveErrorMessage(e))
     }
     // as fotos removidas na edição são apagadas por useData.updateExpense, só depois de o banco confirmar
     onClose()
   }
 
   return (
-    <Modal title={title} onClose={onClose}>
+    <Modal title={title} onClose={busy ? noop : onClose}>
       <form onSubmit={handleSubmit} className="space-y-3">
         <div>
           <label className="label" htmlFor="amount">Valor</label>
@@ -213,7 +218,7 @@ export function ExpenseForm({ title, submitLabel = 'Salvar', categories, cars, h
         </div>
         {error && <p role="alert" className="text-sm text-red-600 night:text-red-400">{error}</p>}
         <div className="sticky bottom-0 -mx-5 -mb-5 flex justify-end gap-2 border-t border-line bg-surface px-5 py-3">
-          <button type="button" className="btn-ghost" onClick={onClose}>Cancelar</button>
+          <button type="button" className="btn-ghost" onClick={onClose} disabled={busy}>Cancelar</button>
           <button type="submit" className="btn-primary" disabled={busy}>{busy ? 'Salvando…' : submitLabel}</button>
         </div>
       </form>

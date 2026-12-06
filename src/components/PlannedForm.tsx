@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { saveErrorMessage } from '../lib/appError'
 import { newId } from '../lib/id'
 import { parseMoney } from '../lib/format'
 import { DESCRIPTION_MAX, NOTES_MAX } from '../lib/limits'
@@ -18,6 +19,8 @@ import { Modal } from './ui'
 const TYPES: ExpenseType[] = ['maintenance', 'upgrade', 'routine']
 const PRIORITIES: Priority[] = ['low', 'medium', 'high']
 const asText = (n?: number) => (n != null ? String(n).replace('.', ',') : '')
+
+const noop = () => {} // durante o envio o formulário não fecha: a falha precisa aparecer aqui
 
 interface Props {
   categories: Category[]
@@ -67,16 +70,16 @@ export function PlannedForm({ categories, cars, initial, onSubmit, onClose }: Pr
         notes: notes.trim() || undefined,
         carId: cars ? carId : undefined,
       })
-    } catch {
+    } catch (e) {
       // nada foi perdido: o formulário continua aqui para tentar de novo
       setBusy(false)
-      return setError('Não foi possível salvar agora. Verifique a conexão e toque em salvar de novo: o que você digitou foi mantido.')
+      return setError(saveErrorMessage(e))
     }
     onClose()
   }
 
   return (
-    <Modal title={initial ? 'Editar gasto planejado' : 'Planejar gasto'} onClose={onClose}>
+    <Modal title={initial ? 'Editar gasto planejado' : 'Planejar gasto'} onClose={busy ? noop : onClose}>
       <form onSubmit={handleSubmit} className="space-y-3">
         <div>
           <label className="label" htmlFor="p-desc">O que você quer fazer?</label>
@@ -143,7 +146,7 @@ export function PlannedForm({ categories, cars, initial, onSubmit, onClose }: Pr
         </div>
         {error && <p role="alert" className="text-sm text-red-600 night:text-red-400">{error}</p>}
         <div className="sticky bottom-0 -mx-5 -mb-5 flex justify-end gap-2 border-t border-line bg-surface px-5 py-3">
-          <button type="button" className="btn-ghost" onClick={onClose}>Cancelar</button>
+          <button type="button" className="btn-ghost" onClick={onClose} disabled={busy}>Cancelar</button>
           <button type="submit" className="btn-primary" disabled={busy}>{busy ? 'Salvando…' : 'Salvar'}</button>
         </div>
       </form>
