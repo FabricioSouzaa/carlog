@@ -110,7 +110,8 @@ export function SaleReport({ car: openedCar, categories, expenses: openedWith, o
             </p>
 
             <fieldset>
-              <legend className="label">Marcar por tipo</legend>
+              <legend className="label">Quais tipos de gasto entram?</legend>
+              <p className="muted mb-2">Toque para marcar ou desmarcar. Depois você ainda pode ajustar lançamento a lançamento, na lista abaixo.</p>
               <div className="flex flex-wrap gap-2">
                 {TYPES.map((t) => {
                   const ofType = expenses.filter((e) => e.type === t)
@@ -126,6 +127,7 @@ export function SaleReport({ car: openedCar, categories, expenses: openedWith, o
                         on ? 'border-blue-600 bg-wash text-wash-ink' : 'border-line-strong text-ink-soft'
                       }`}
                     >
+                      <span aria-hidden="true" className="mr-1.5">{on ? '✓' : '+'}</span>
                       {EXPENSE_TYPE_LABEL[t]} ({ofType.length})
                     </button>
                   )
@@ -144,6 +146,12 @@ export function SaleReport({ car: openedCar, categories, expenses: openedWith, o
               </label>
               {showNotes && <p className="muted ml-8">Confira: observações e descrições são texto livre e podem ter placa, CPF ou endereço.</p>}
             </div>
+
+            {expenses.some((e) => e.attachments && e.attachments.length > 0) && (
+              <p className="rounded-xl border border-line bg-wash p-3 text-sm text-wash-ink">
+                <strong>Fotos das notas:</strong> nenhuma entra no PDF sozinha. Nos lançamentos que têm foto, marque o quadradinho no canto de cada miniatura para ela aparecer no relatório.
+              </p>
+            )}
 
             {sorted.length === 0 ? (
               <p className="card py-8 text-center text-ink-soft">Este carro ainda não tem gastos para entrar no relatório.</p>
@@ -171,7 +179,7 @@ export function SaleReport({ car: openedCar, categories, expenses: openedWith, o
                               <StoredImage id={id} alt={`Foto ${i + 1} de ${e.description}`} className="h-16 w-16 object-cover" />
                               <input
                                 type="checkbox"
-                                className="absolute top-1 left-1 h-4 w-4 accent-blue-600"
+                                className="absolute top-1 left-1 h-5 w-5 accent-blue-600"
                                 checked={on && photoIds.includes(id)}
                                 disabled={!on}
                                 onChange={() => togglePhoto(id)}
@@ -213,10 +221,11 @@ export function SaleReport({ car: openedCar, categories, expenses: openedWith, o
         ? formatDate(summary.firstDate)
         : `${formatDate(summary.firstDate)} a ${formatDate(summary.lastDate)}`
       : '—'
+  const availablePhotos = expenses.filter((e) => selected.includes(e.id)).reduce((n, e) => n + (e.attachments?.length ?? 0), 0)
   const typeTotals = TYPES.filter((t) => summary.byType[t] > 0)
   return createPortal(
-    <div key="view" ref={focusOnMount} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Relatório para venda: pré-visualização" className="report-root fixed inset-0 z-50 overflow-y-auto bg-white text-slate-900 outline-none">
-      <div className="report-noprint sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur">
+    <div key="view" ref={focusOnMount} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Relatório para venda: pré-visualização" className="report-root fixed inset-0 z-50 overflow-y-auto bg-slate-200 text-slate-900 outline-none night:bg-slate-900">
+      <div className="report-noprint sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-slate-300 bg-slate-100/95 px-4 py-3 backdrop-blur night:border-slate-700 night:bg-slate-800/95">
         <button type="button" className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-800" onClick={() => setStep('pick')}>
           ← Voltar
         </button>
@@ -230,7 +239,12 @@ export function SaleReport({ car: openedCar, categories, expenses: openedWith, o
           <button type="button" className="font-semibold underline" onClick={photos.retry}>Tentar de novo</button>
         </p>
       )}
-      <article className="mx-auto max-w-3xl px-6 py-8 sm:px-10">
+      {availablePhotos > 0 && chosenPhotos.length === 0 && (
+        <p className="report-noprint border-b border-slate-300 bg-sky-50 px-4 py-2 text-sm text-sky-900">
+          Nenhuma foto de nota entra neste relatório. Para incluir, toque em "← Voltar" e marque as fotos desejadas.
+        </p>
+      )}
+      <article className="mx-auto my-4 max-w-3xl rounded-lg bg-white px-6 py-8 shadow-xl sm:my-6 sm:px-10 print:my-0 print:rounded-none print:shadow-none">
         {photos.loading && (
           <p className="hidden rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 print:mb-4 print:block">
             As fotos ainda estavam carregando quando a impressão começou. Cancele e imprima de novo em instantes.
