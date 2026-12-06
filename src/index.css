@@ -795,6 +795,10 @@ body {
  * que não é o documento (o app, avisos, diálogos) some na impressão.
  */
 @media print {
+  html:has(body.printing-report) {
+    height: auto !important;
+    overflow: visible !important;
+  }
   body.printing-report {
     height: auto !important;
     overflow: visible !important;

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { sortByDateDesc } from '../lib/calc'
 import { formatCurrency, formatDate, formatKm, todayISO } from '../lib/format'
@@ -9,6 +9,8 @@ import { useReportPhotos } from './useReportPhotos'
 
 const TYPES: ExpenseType[] = ['maintenance', 'upgrade', 'routine']
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+// leva o foco do teclado para dentro do diálogo (o app por trás fica inerte)
+const focusOnMount = (el: HTMLElement | null) => el?.focus()
 
 interface Props {
   car?: Car
@@ -23,8 +25,10 @@ interface Props {
  * (por tipo e um a um; fotos das notas uma a uma, nenhuma marcada) e depois vê o documento, que sai pelo "Salvar como PDF"
  * do navegador. Tudo acontece no aparelho: nada vira link público.
  */
-export function SaleReport({ car, categories, expenses: openedWith, onClose }: Props) {
-  // o relatório trabalha sobre uma cópia do momento em que abriu: uma gravação em segundo plano não refaz a lista nem recarrega as fotos
+export function SaleReport({ car: openedCar, categories, expenses: openedWith, onClose }: Props) {
+  // o relatório trabalha sobre uma cópia do momento em que abriu (carro e gastos juntos, para o título nunca ser de um carro e os gastos de outro):
+  // uma gravação em segundo plano não refaz a lista nem recarrega as fotos
+  const [car] = useState(openedCar)
   const [expenses] = useState(openedWith)
   const [step, setStep] = useState<'pick' | 'view'>('pick')
   const [selected, setSelected] = useState(() => defaultReportIds(expenses))
@@ -37,28 +41,45 @@ export function SaleReport({ car, categories, expenses: openedWith, onClose }: P
   const summary = useMemo(() => reportSummary(rows), [rows])
   const chosenPhotos = useMemo(() => rows.flatMap((r) => r.photoIds), [rows])
   const photos = useReportPhotos(chosenPhotos, step === 'view')
+  // qual foto falhou, em palavras: "Troca de óleo (foto 2)"
+  const failedLabels = photos.failedIds.map((id) => {
+    const e = expenses.find((x) => x.attachments?.includes(id))
+    return e ? `${e.description} (foto ${(e.attachments ?? []).indexOf(id) + 1})` : 'uma foto'
+  })
   const categoryName = useMemo(() => new Map(categories.map((c) => [c.id, c.name])), [categories])
 
-  // a página de trás não rola enquanto o relatório está aberto
+  // `onClose` costuma mudar de identidade a cada renderização de quem abre: os efeitos abaixo leem sempre o atual por uma ref
+  const onCloseRef = useRef(onClose)
+  useLayoutEffect(() => {
+    onCloseRef.current = onClose
+  })
+
+  // Só ao abrir e ao fechar (não a cada troca de etapa, senão o foco voltaria ao botão de origem no meio do uso):
+  // a página de trás não rola, o app por trás fica inerte (Tab e leitor de tela não chegam aos botões de Ajustes
+  // escondidos pelo relatório) e, ao fechar, o foco volta ao botão que abriu.
   useEffect(() => {
     const prev = document.body.style.overflow
     document.body.style.overflow = 'hidden'
-    // o app por trás fica inerte: Tab e leitor de tela não chegam aos botões de Ajustes escondidos pelo relatório
     const root = document.getElementById('root')
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
     root?.setAttribute('inert', '')
-    // Esc na pré-visualização volta à escolha (não perde a seleção, ex.: ao fechar o diálogo de impressão); na escolha, fecha
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return
-      if (step === 'view') setStep('pick')
-      else onClose()
-    }
-    window.addEventListener('keydown', onKey)
     return () => {
       document.body.style.overflow = prev
       root?.removeAttribute('inert')
-      window.removeEventListener('keydown', onKey)
+      opener?.focus()
     }
-  }, [onClose, step])
+  }, [])
+
+  // Esc na pré-visualização volta à escolha (não perde a seleção, ex.: ao fechar o diálogo de impressão); na escolha, fecha
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      if (step === 'view') setStep('pick')
+      else onCloseRef.current()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [step])
 
   // ao imprimir, o estilo de impressão esconde o app e deixa só o documento
   useEffect(() => {
@@ -77,7 +98,7 @@ export function SaleReport({ car, categories, expenses: openedWith, onClose }: P
 
   if (step === 'pick') {
     return createPortal(
-      <div className="fixed inset-0 z-50 flex flex-col bg-surface text-ink" role="dialog" aria-modal="true" aria-label="Relatório para venda">
+      <div ref={focusOnMount} tabIndex={-1} className="fixed inset-0 z-50 flex flex-col bg-surface text-ink outline-none" role="dialog" aria-modal="true" aria-label="Relatório para venda">
         <header className="flex shrink-0 items-center justify-between border-b border-line px-4 py-3">
           <h2 className="text-lg font-semibold">Relatório para venda</h2>
           <button type="button" className="btn-ghost" onClick={onClose} aria-label="Fechar">✕</button>
@@ -194,18 +215,18 @@ export function SaleReport({ car, categories, expenses: openedWith, onClose }: P
       : '—'
   const typeTotals = TYPES.filter((t) => summary.byType[t] > 0)
   return createPortal(
-    <div className="report-root fixed inset-0 z-50 overflow-y-auto bg-white text-slate-900">
+    <div ref={focusOnMount} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Relatório para venda: pré-visualização" className="report-root fixed inset-0 z-50 overflow-y-auto bg-white text-slate-900 outline-none">
       <div className="report-noprint sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur">
         <button type="button" className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-800" onClick={() => setStep('pick')}>
           ← Voltar
         </button>
-        <button type="button" className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60" onClick={() => window.print()} disabled={photos.loading}>
+        <button type="button" className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60" onClick={() => window.print()} disabled={photos.loading || photos.failedIds.length > 0}>
           {photos.loading ? 'Carregando fotos…' : 'Imprimir ou salvar PDF'}
         </button>
       </div>
-      {photos.failed > 0 && (
-        <p className="report-noprint border-b border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-900">
-          {plural(photos.failed, 'foto não carregou e ficou', 'fotos não carregaram e ficaram')} de fora do relatório.{' '}
+      {photos.failedIds.length > 0 && (
+        <p role="alert" className="report-noprint border-b border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-900">
+          Não carregou: {failedLabels.join(', ')}. Para o comprador não receber um PDF sem a nota, a impressão fica bloqueada: tente de novo ou volte e desmarque a foto.{' '}
           <button type="button" className="font-semibold underline" onClick={photos.retry}>Tentar de novo</button>
         </p>
       )}
