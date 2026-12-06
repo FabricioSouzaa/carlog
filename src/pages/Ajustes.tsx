@@ -34,6 +34,7 @@ export function Ajustes({ api, email, theme }: { api: DataApi; email: string; th
   // carro que recebe o que vier sem carro (backup antigo, dados do navegador); sem escolha, o carro em uso
   const [importCar, setImportCar] = useState('')
   const [reportOpen, setReportOpen] = useState(false)
+  const [reportN, setReportN] = useState(0)
   const activeCar = data.cars.find((c) => c.id === api.activeCarId)
   const importCarId = data.cars.some((c) => c.id === importCar) ? importCar : api.activeCarId
   const importCarName = data.cars.find((c) => c.id === importCarId)?.name ?? ''
@@ -215,12 +216,12 @@ export function Ajustes({ api, email, theme }: { api: DataApi; email: string; th
         <p className="muted">
           Monte um PDF com o histórico{activeCar ? ` de ${activeCar.name}` : ' do carro em uso'} para mostrar a um comprador. Você escolhe quais gastos entram e quais fotos de nota aparecem. O PDF sai do seu aparelho: nada vira link público.
         </p>
-        <button type="button" className="btn-outline" onClick={() => setReportOpen(true)} disabled={data.expenses.length === 0}>Montar relatório</button>
+        <button type="button" className="btn-outline" onClick={() => { setReportN((n) => n + 1); setReportOpen(true) }} disabled={data.expenses.length === 0}>Montar relatório</button>
         {data.expenses.length === 0 && <p className="muted">Registre gastos neste carro para poder montar o relatório.</p>}
       </section>
 
       {reportOpen && (
-        <ErrorBoundary message="Não foi possível abrir o relatório. Verifique a conexão e tente de novo.">
+        <ErrorBoundary key={reportN} message="Não foi possível abrir o relatório. Verifique a conexão e tente de novo.">
           <Suspense fallback={null}>
             <SaleReport car={activeCar} categories={data.categories} expenses={data.expenses} onClose={() => setReportOpen(false)} />
           </Suspense>

@@ -98,7 +98,7 @@ export function SaleReport({ car: openedCar, categories, expenses: openedWith, o
 
   if (step === 'pick') {
     return createPortal(
-      <div ref={focusOnMount} tabIndex={-1} className="fixed inset-0 z-50 flex flex-col bg-surface text-ink outline-none" role="dialog" aria-modal="true" aria-label="Relatório para venda">
+      <div key="pick" ref={focusOnMount} tabIndex={-1} className="fixed inset-0 z-50 flex flex-col bg-surface text-ink outline-none" role="dialog" aria-modal="true" aria-label="Relatório para venda">
         <header className="flex shrink-0 items-center justify-between border-b border-line px-4 py-3">
           <h2 className="text-lg font-semibold">Relatório para venda</h2>
           <button type="button" className="btn-ghost" onClick={onClose} aria-label="Fechar">✕</button>
@@ -215,7 +215,7 @@ export function SaleReport({ car: openedCar, categories, expenses: openedWith, o
       : '—'
   const typeTotals = TYPES.filter((t) => summary.byType[t] > 0)
   return createPortal(
-    <div ref={focusOnMount} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Relatório para venda: pré-visualização" className="report-root fixed inset-0 z-50 overflow-y-auto bg-white text-slate-900 outline-none">
+    <div key="view" ref={focusOnMount} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Relatório para venda: pré-visualização" className="report-root fixed inset-0 z-50 overflow-y-auto bg-white text-slate-900 outline-none">
       <div className="report-noprint sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur">
         <button type="button" className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-800" onClick={() => setStep('pick')}>
           ← Voltar
@@ -234,6 +234,11 @@ export function SaleReport({ car: openedCar, categories, expenses: openedWith, o
         {photos.loading && (
           <p className="hidden rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 print:mb-4 print:block">
             As fotos ainda estavam carregando quando a impressão começou. Cancele e imprima de novo em instantes.
+          </p>
+        )}
+        {photos.failedIds.length > 0 && (
+          <p className="hidden rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 print:mb-4 print:block">
+            Faltam fotos neste documento (não carregaram): {failedLabels.join(', ')}. Cancele e tente de novo antes de enviar.
           </p>
         )}
         <p className="text-xs font-semibold tracking-widest text-slate-500 uppercase">Carlog · histórico do veículo</p>
