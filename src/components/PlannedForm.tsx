@@ -1,4 +1,6 @@
 import { useState, type FormEvent } from 'react'
+import { saveErrorMessage } from '../lib/appError'
+import { newId } from '../lib/id'
 import { parseMoney } from '../lib/format'
 import { DESCRIPTION_MAX, NOTES_MAX } from '../lib/limits'
 import type { PlannedInput } from '../useData'
@@ -18,17 +20,23 @@ const TYPES: ExpenseType[] = ['maintenance', 'upgrade', 'routine']
 const PRIORITIES: Priority[] = ['low', 'medium', 'high']
 const asText = (n?: number) => (n != null ? String(n).replace('.', ',') : '')
 
+const noop = () => {} // durante o envio o formulário não fecha: a falha precisa aparecer aqui
+
 interface Props {
   categories: Category[]
   /** Só ao editar: com 2+ carros, mostra a escolha do carro (mudar move o planejado). */
   cars?: Car[]
   initial?: PlannedExpense
-  onSubmit: (input: PlannedInput) => void
+  /** Devolve a gravação: o formulário só fecha quando ela dá certo; se falhar, fica aberto com o que foi digitado. */
+  onSubmit: (input: PlannedInput) => Promise<void> | void
   onClose: () => void
 }
 
 export function PlannedForm({ categories, cars, initial, onSubmit, onClose }: Props) {
   const [carId, setCarId] = useState(initial?.carId ?? '')
+  // o mesmo id a cada tentativa de salvar: reenviar depois de uma falha de rede não duplica o planejado
+  const [draftId] = useState(newId)
+  const [busy, setBusy] = useState(false)
   const [description, setDescription] = useState(initial?.description ?? '')
   const [estimated, setEstimated] = useState(asText(initial?.estimatedAmount))
   const [max, setMax] = useState(asText(initial?.estimatedMax))
@@ -38,8 +46,9 @@ export function PlannedForm({ categories, cars, initial, onSubmit, onClose }: Pr
   const [notes, setNotes] = useState(initial?.notes ?? '')
   const [error, setError] = useState('')
 
-  function handleSubmit(e: FormEvent) {
+  async function handleSubmit(e: FormEvent) {
     e.preventDefault()
+    if (busy) return
     const min = parseMoney(estimated)
     const hi = max.trim() ? parseMoney(max) : null
     if (!description.trim()) return setError('Informe uma descrição.')
@@ -47,21 +56,30 @@ export function PlannedForm({ categories, cars, initial, onSubmit, onClose }: Pr
     if (notes.length > NOTES_MAX) return setError(`Observações muito longas (máximo ${NOTES_MAX} caracteres).`)
     if (min === null || min <= 0) return setError('Informe o valor estimado.')
     if (max.trim() && (hi === null || hi < min)) return setError('O valor máximo deve ser maior ou igual ao estimado.')
-    onSubmit({
-      description: description.trim(),
-      estimatedAmount: min,
-      estimatedMax: hi && hi > min ? hi : undefined,
-      categoryId,
-      type,
-      priority,
-      notes: notes.trim() || undefined,
-      carId: cars ? carId : undefined,
-    })
+    setError('')
+    setBusy(true)
+    try {
+      await onSubmit({
+        id: draftId,
+        description: description.trim(),
+        estimatedAmount: min,
+        estimatedMax: hi && hi > min ? hi : undefined,
+        categoryId,
+        type,
+        priority,
+        notes: notes.trim() || undefined,
+        carId: cars ? carId : undefined,
+      })
+    } catch (e) {
+      // nada foi perdido: o formulário continua aqui para tentar de novo
+      setBusy(false)
+      return setError(saveErrorMessage(e))
+    }
     onClose()
   }
 
   return (
-    <Modal title={initial ? 'Editar gasto planejado' : 'Planejar gasto'} onClose={onClose}>
+    <Modal title={initial ? 'Editar gasto planejado' : 'Planejar gasto'} onClose={busy ? noop : onClose}>
       <form onSubmit={handleSubmit} className="space-y-3">
         <div>
           <label className="label" htmlFor="p-desc">O que você quer fazer?</label>
@@ -128,8 +146,8 @@ export function PlannedForm({ categories, cars, initial, onSubmit, onClose }: Pr
         </div>
         {error && <p role="alert" className="text-sm text-red-600 night:text-red-400">{error}</p>}
         <div className="sticky bottom-0 -mx-5 -mb-5 flex justify-end gap-2 border-t border-line bg-surface px-5 py-3">
-          <button type="button" className="btn-ghost" onClick={onClose}>Cancelar</button>
-          <button type="submit" className="btn-primary">Salvar</button>
+          <button type="button" className="btn-ghost" onClick={onClose} disabled={busy}>Cancelar</button>
+          <button type="submit" className="btn-primary" disabled={busy}>{busy ? 'Salvando…' : 'Salvar'}</button>
         </div>
       </form>
     </Modal>

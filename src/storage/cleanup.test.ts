@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { cleanupOnError, thenCleanup } from './cleanup'
+import { cleanupOnError, insertOnce, thenCleanup } from './cleanup'
 
 describe('thenCleanup', () => {
   it('só limpa depois que a gravação termina', async () => {
@@ -49,5 +49,19 @@ describe('cleanupOnError', () => {
 
   it('o erro original vence mesmo se a limpeza falhar', async () => {
     await expect(cleanupOnError(Promise.reject(refused()), () => Promise.reject(new Error('storage')))).rejects.toThrow('violates')
+  })
+})
+
+describe('insertOnce', () => {
+  it('chave duplicada vale como sucesso (a tentativa anterior já gravou)', async () => {
+    await expect(insertOnce(Promise.reject(Object.assign(new Error('duplicate key value violates unique constraint "expenses_pkey"'), { code: '23505' })))).resolves.toBeUndefined()
+  })
+  it('outras recusas e falhas de rede seguem como erro', async () => {
+    await expect(insertOnce(Promise.reject(Object.assign(new Error('check'), { code: '23514' })))).rejects.toThrow('check')
+    await expect(insertOnce(Promise.reject(Object.assign(new Error('violates unique constraint "outro_idx"'), { code: '23505' })))).rejects.toThrow('outro_idx')
+    await expect(insertOnce(Promise.reject(new Error('Failed to fetch')))).rejects.toThrow('fetch')
+  })
+  it('sucesso passa direto', async () => {
+    await expect(insertOnce(Promise.resolve())).resolves.toBeUndefined()
   })
 })
