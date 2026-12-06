@@ -23,7 +23,10 @@ export function Ajustes({ api, email, theme }: { api: DataApi; email: string; th
   const [changingPassword, setChangingPassword] = useState(false)
   const [legacy, setLegacy] = useState(loadLegacyData)
   const [migratedCopy, setMigratedCopy] = useState(hasMigratedCopy)
-  const activeCarName = data.cars.find((c) => c.id === api.activeCarId)?.name ?? ''
+  // carro que recebe o que vier sem carro (backup antigo, dados do navegador); sem escolha, o carro em uso
+  const [importCar, setImportCar] = useState('')
+  const importCarId = data.cars.some((c) => c.id === importCar) ? importCar : api.activeCarId
+  const importCarName = data.cars.find((c) => c.id === importCarId)?.name ?? ''
   const fileRef = useRef<HTMLInputElement>(null)
 
   const nameTaken = (name: string, exceptId?: string) =>
@@ -79,7 +82,7 @@ export function Ajustes({ api, email, theme }: { api: DataApi; email: string; th
       }
       const check = validateBackup(parsed)
       if (!check.ok) return setMessage(`Não foi possível importar. ${check.error}`, true)
-      const r = await api.importData(check.data)
+      const r = await api.importData(check.data, { carId: importCarId })
       setMessage(`Backup importado: ${r.expenses} gastos e ${r.planned} planejados adicionados.`)
     } catch {
       setMessage('A importação falhou e pode ter ficado pela metade. Confira Gastos e Planejados antes de tentar de novo, para não duplicar.', true)
@@ -95,7 +98,7 @@ export function Ajustes({ api, email, theme }: { api: DataApi; email: string; th
     if (!check.ok) return setMessage(`Não foi possível enviar os dados antigos. ${check.error} Nada foi apagado deste navegador.`, true)
     setBusy(true)
     try {
-      const r = await api.importData(check.data, { withLegacyImages: true })
+      const r = await api.importData(check.data, { withLegacyImages: true, carId: importCarId })
       markLegacyMigrated()
       setLegacy(null)
       setMigratedCopy(hasMigratedCopy())
@@ -173,7 +176,7 @@ export function Ajustes({ api, email, theme }: { api: DataApi; email: string; th
         <section className="card space-y-3 border-blue-300 night:border-blue-800">
           <h2 className="font-semibold">Dados deste navegador</h2>
           <p className="muted">
-            Encontrei {legacy.expenses.length} gastos e {legacy.planned.length} planejados salvos só neste aparelho. Envie para a sua conta para vê-los em todos os dispositivos. Nada é apagado daqui.
+            Encontrei {legacy.expenses.length} gastos e {legacy.planned.length} planejados salvos só neste aparelho. Envie para a sua conta para vê-los em todos os dispositivos. Nada é apagado daqui.{data.cars.length > 1 && importCarName && <> Os itens entram em &quot;{importCarName}&quot; (escolha em Backup dos dados, abaixo).</>}
           </p>
           <button type="button" className="btn-primary" onClick={migrateLegacy} disabled={busy}>{busy ? 'Enviando…' : 'Enviar para minha conta'}</button>
         </section>
@@ -199,7 +202,18 @@ export function Ajustes({ api, email, theme }: { api: DataApi; email: string; th
 
       <section className="card space-y-3">
         <h2 className="font-semibold">Backup dos dados</h2>
-        <p className="muted">Seus dados ficam na nuvem. O backup JSON é uma cópia extra (sem as fotos). Importar adiciona ao que já existe, sem apagar nada.{activeCarName && <> Itens de backups sem carro entram em &quot;{activeCarName}&quot;.</>}</p>
+        <p className="muted">Seus dados ficam na nuvem. O backup JSON é uma cópia extra (sem as fotos). Importar adiciona ao que já existe, sem apagar nada.{data.cars.length === 1 && importCarName && <> Itens de backups sem carro entram em &quot;{importCarName}&quot;.</>}</p>
+        {data.cars.length > 1 && (
+          <div>
+            <label className="label" htmlFor="import-car">Itens sem carro entram em</label>
+            <select id="import-car" className="input" value={importCarId ?? ''} onChange={(e) => setImportCar(e.target.value)} disabled={busy}>
+              {data.cars.map((c) => (
+                <option key={c.id} value={c.id}>{c.name}</option>
+              ))}
+            </select>
+            <p className="muted mt-1">Vale para backups sem carro e para os dados antigos do navegador. Backups com carros casam pelo nome.</p>
+          </div>
+        )}
         <div className="flex flex-wrap gap-2">
           <button type="button" className="btn-outline" onClick={exportJson}>Exportar JSON</button>
           <button type="button" className="btn-outline" onClick={() => fileRef.current?.click()} disabled={busy}>Importar JSON</button>

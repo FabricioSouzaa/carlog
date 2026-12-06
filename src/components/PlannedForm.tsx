@@ -5,11 +5,13 @@ import type { PlannedInput } from '../useData'
 import {
   EXPENSE_TYPE_LABEL,
   PRIORITY_LABEL,
+  type Car,
   type Category,
   type ExpenseType,
   type PlannedExpense,
   type Priority,
 } from '../types'
+import { CarField } from './CarField'
 import { Modal } from './ui'
 
 const TYPES: ExpenseType[] = ['maintenance', 'upgrade', 'routine']
@@ -18,12 +20,15 @@ const asText = (n?: number) => (n != null ? String(n).replace('.', ',') : '')
 
 interface Props {
   categories: Category[]
+  /** Só ao editar: com 2+ carros, mostra a escolha do carro (mudar move o planejado). */
+  cars?: Car[]
   initial?: PlannedExpense
   onSubmit: (input: PlannedInput) => void
   onClose: () => void
 }
 
-export function PlannedForm({ categories, initial, onSubmit, onClose }: Props) {
+export function PlannedForm({ categories, cars, initial, onSubmit, onClose }: Props) {
+  const [carId, setCarId] = useState(initial?.carId ?? '')
   const [description, setDescription] = useState(initial?.description ?? '')
   const [estimated, setEstimated] = useState(asText(initial?.estimatedAmount))
   const [max, setMax] = useState(asText(initial?.estimatedMax))
@@ -50,6 +55,7 @@ export function PlannedForm({ categories, initial, onSubmit, onClose }: Props) {
       type,
       priority,
       notes: notes.trim() || undefined,
+      carId: cars ? carId : undefined,
     })
     onClose()
   }
@@ -61,6 +67,7 @@ export function PlannedForm({ categories, initial, onSubmit, onClose }: Props) {
           <label className="label" htmlFor="p-desc">O que você quer fazer?</label>
           <input id="p-desc" className="input" maxLength={DESCRIPTION_MAX} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Ex.: Trocar faróis para LED" autoFocus />
         </div>
+        {cars && <CarField id="p-car" cars={cars} value={carId} original={initial?.carId} linked={initial?.expenseId ? 'o gasto gerado por ele' : undefined} onChange={setCarId} />}
         <div className="grid grid-cols-2 gap-3 [&>*]:min-w-0">
           <div>
             <label className="label" htmlFor="p-est">Valor estimado</label>

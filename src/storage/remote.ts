@@ -44,8 +44,14 @@ export async function insertExpenses(list: Expense[]): Promise<void> {
 }
 
 export async function updateExpense(e: Expense): Promise<void> {
-  const { id, ...row } = expenseToRow(e)
+  // o carro não vai aqui: mudar de carro é `moveToCar` (atômico, leva o par ligado); assim uma edição nunca desfaz uma mudança de carro
+  const { id, car_id: _car, ...row } = expenseToRow(e)
   check(await supabase.from('expenses').update(row).eq('id', id))
+}
+
+/** Muda o carro de um gasto ou planejado; o par ligado (planejado realizado ↔ gasto) vai junto, tudo numa transação. */
+export async function moveToCar(kind: 'expense' | 'planned', id: string, carId: string): Promise<void> {
+  check(await supabase.rpc('move_to_car', { p_kind: kind, p_id: id, p_car_id: carId }))
 }
 
 export async function deleteExpense(id: string): Promise<void> {
@@ -59,7 +65,7 @@ export async function insertPlanned(list: PlannedExpense[]): Promise<void> {
 }
 
 export async function updatePlanned(p: PlannedExpense): Promise<void> {
-  const { id, ...row } = plannedToRow(p)
+  const { id, car_id: _car, ...row } = plannedToRow(p)
   check(await supabase.from('planned_expenses').update(row).eq('id', id))
 }
 

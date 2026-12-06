@@ -23,3 +23,19 @@ export function deleteCarBlocker(
   }
   return null
 }
+
+/**
+ * Ao mudar um lançamento de carro, o que está ligado a ele vai junto (um planejado "realizado" e o gasto que ele gerou),
+ * para o par não ficar metade num carro e metade noutro. Devolve os ids ligados, sem incluir o próprio lançamento.
+ */
+export function linkedToMove(
+  expenses: { id: string }[],
+  planned: { id: string; expenseId?: string }[],
+  ref: { kind: 'expense' | 'planned'; id: string },
+): { expenseIds: string[]; plannedIds: string[] } {
+  if (ref.kind === 'expense') {
+    return { expenseIds: [], plannedIds: planned.filter((p) => p.expenseId === ref.id).map((p) => p.id) }
+  }
+  const expenseId = planned.find((p) => p.id === ref.id)?.expenseId
+  return { expenseIds: expenseId && expenses.some((e) => e.id === expenseId) ? [expenseId] : [], plannedIds: [] }
+}

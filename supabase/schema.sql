@@ -221,13 +221,45 @@ begin
 end;
 $$;
 
+-- 4) Mover gasto ou planejado para outro carro: o par ligado vai junto, só muda o car_id.
+create or replace function public.move_to_car(p_kind text, p_id uuid, p_car_id uuid)
+returns void
+language plpgsql
+security invoker
+set search_path = public
+as $$
+declare
+  v_expense uuid;
+begin
+  if p_kind = 'expense' then
+    update public.expenses set car_id = p_car_id where id = p_id;
+    if not found then
+      raise exception 'Gasto não encontrado.' using errcode = 'P0002';
+    end if;
+    update public.planned_expenses set car_id = p_car_id where expense_id = p_id;
+  elsif p_kind = 'planned' then
+    update public.planned_expenses set car_id = p_car_id where id = p_id returning expense_id into v_expense;
+    if not found then
+      raise exception 'Planejado não encontrado.' using errcode = 'P0002';
+    end if;
+    if v_expense is not null then
+      update public.expenses set car_id = p_car_id where id = v_expense;
+    end if;
+  else
+    raise exception 'Tipo inválido.' using errcode = '22023';
+  end if;
+end;
+$$;
+
 -- Só usuários logados chamam as funções (por padrão o Postgres libera para todos).
 revoke execute on function public.complete_planned(uuid, uuid, text, numeric, date, uuid, text, integer, text, text[], timestamptz) from public, anon;
 revoke execute on function public.delete_expense(uuid) from public, anon;
 revoke execute on function public.remove_category(uuid) from public, anon;
+revoke execute on function public.move_to_car(text, uuid, uuid) from public, anon;
 grant execute on function public.complete_planned(uuid, uuid, text, numeric, date, uuid, text, integer, text, text[], timestamptz) to authenticated;
 grant execute on function public.delete_expense(uuid) to authenticated;
 grant execute on function public.remove_category(uuid) to authenticated;
+grant execute on function public.move_to_car(text, uuid, uuid) to authenticated;
 
 -- ============ Categorias padrão para cada novo usuário ============
 

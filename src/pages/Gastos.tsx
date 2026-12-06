@@ -139,6 +139,8 @@ export function Gastos({ api }: { api: DataApi }) {
         <ExpenseForm
           title={editing === 'new' ? 'Novo gasto' : 'Editar gasto'}
           categories={data.categories}
+          cars={editing === 'new' ? undefined : data.cars}
+          hasPlanned={editing !== 'new' && data.planned.some((p) => p.expenseId === editing.id)}
           initial={editing === 'new' ? undefined : editing}
           onSubmit={(input) => (editing === 'new' ? api.addExpense(input) : api.updateExpense(editing.id, input))}
           onClose={() => setEditing(null)}
