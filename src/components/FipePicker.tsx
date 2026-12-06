@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { getQuote, listBrands, listModels, listYears, type FipeOption } from '../lib/fipe'
 import type { FipeLink } from '../types'
 import { Modal } from './ui'
+import { Notice } from './Notice'
+import { useFormError } from '../useFormError'
 
 /** Pede um tipo de lista (marcas, modelos ou anos) à FIPE e guarda o resultado; trata falha e troca de escolha. */
 function useOptions(key: string | null, load: (s: AbortSignal) => Promise<FipeOption[]>) {
@@ -27,7 +29,7 @@ export function FipePicker({ onPick, onClose }: { onPick: (link: FipeLink) => vo
   const [year, setYear] = useState('')
   const [filter, setFilter] = useState('')
   const [saving, setSaving] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError, errorKey] = useFormError()
 
   const brands = useOptions('brands', (s) => listBrands(s))
   const models = useOptions(brand ? `m:${brand}` : null, (s) => listModels(brand, s))
@@ -52,7 +54,16 @@ export function FipePicker({ onPick, onClose }: { onPick: (link: FipeLink) => vo
   }
 
   return (
-    <Modal title="Vincular à tabela FIPE" onClose={onClose}>
+    <Modal
+      title="Vincular à tabela FIPE"
+      onClose={onClose}
+      footer={
+        <>
+          <button type="button" className="btn-ghost" onClick={onClose}>Cancelar</button>
+          <button type="button" className="btn-primary" onClick={() => void confirm()} disabled={!year || saving}>{saving ? 'Consultando…' : 'Vincular'}</button>
+        </>
+      }
+    >
       <div className="space-y-3">
         <p className="muted">Escolha o carro como aparece na FIPE. O app guarda só os códigos e o valor de hoje, para mostrar quanto o carro valorizou ou desvalorizou.</p>
         <div>
@@ -80,14 +91,10 @@ export function FipePicker({ onPick, onClose }: { onPick: (link: FipeLink) => vo
           </select>
         </div>
         {(failed || error) && (
-          <p role="alert" className="text-sm text-red-600 night:text-red-400">
+          <Notice key={errorKey} tone="error">
             {error || 'A tabela FIPE não respondeu agora. Feche e tente de novo em instantes.'}
-          </p>
+          </Notice>
         )}
-        <div className="flex justify-end gap-2 pt-1">
-          <button type="button" className="btn-ghost" onClick={onClose}>Cancelar</button>
-          <button type="button" className="btn-primary" onClick={() => void confirm()} disabled={!year || saving}>{saving ? 'Consultando…' : 'Vincular'}</button>
-        </div>
       </div>
     </Modal>
   )

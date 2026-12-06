@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { Carousel } from '../components/Carousel'
+import { Notice } from '../components/Notice'
+import { useFormError } from '../useFormError'
 import { clampIndex } from '../lib/carousel'
 import { sameNames } from '../lib/gallery'
 import { newId } from '../lib/id'
@@ -13,7 +15,7 @@ export function Galeria({ onBack }: { onBack: () => void }) {
   const [photos, setPhotos] = useState<GalleryPhoto[] | null>(null)
   const [loadFailed, setLoadFailed] = useState(false)
   const [retrying, setRetrying] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError, errorKey] = useFormError()
   const [busy, setBusy] = useState(false)
   const [current, setCurrent] = useState(0)
   const [startAt, setStartAt] = useState(0)
@@ -205,7 +207,7 @@ export function Galeria({ onBack }: { onBack: () => void }) {
         <button type="button" className="btn-ghost" onClick={onBack}>← Voltar</button>
       </div>
 
-      {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800 night:bg-red-950 night:text-red-200">{error}</p>}
+      {error && <Notice key={errorKey} tone="error">{error}</Notice>}
 
       {photos === null ? (
         <p className="py-10 text-center muted">Carregando fotos…</p>

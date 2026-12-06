@@ -1,7 +1,11 @@
 import { useEffect, type ReactNode } from 'react'
 import { EXPENSE_TYPE_LABEL, type ExpenseType } from '../types'
 
-export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+/**
+ * Janela por cima da tela, em três partes: título, corpo que rola e `footer` fixo embaixo. O rodapé fica FORA da área que rola:
+ * nada passa por baixo dele nem fica escondido atrás (antes era uma barra `sticky` dentro do corpo, que cobria o fim do conteúdo e dos erros).
+ */
+export function Modal({ title, onClose, footer, children }: { title: string; onClose: () => void; footer?: ReactNode; children: ReactNode }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
     window.addEventListener('keydown', onKey)
@@ -30,7 +34,10 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
             ✕
           </button>
         </div>
-        <div className="overflow-y-auto overscroll-contain px-5 pb-5">{children}</div>
+        <div className="overflow-x-hidden overflow-y-auto overscroll-contain px-5 pb-5">{children}</div>
+        {footer && (
+          <div className="flex shrink-0 justify-end gap-2 border-t border-line px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">{footer}</div>
+        )}
       </div>
     </div>
   )
@@ -64,22 +71,4 @@ export function Fab({ onClick, children }: { onClick: () => void; children: Reac
 
 export function EmptyState({ children }: { children: ReactNode }) {
   return <p className="card py-10 text-center text-ink-soft">{children}</p>
-}
-
-/** Aviso em destaque: vermelho para erro (lido na hora por leitores de tela), verde para sucesso. */
-export function Notice({ tone, children }: { tone: 'ok' | 'error'; children: ReactNode }) {
-  const error = tone === 'error'
-  return (
-    <div
-      role={error ? 'alert' : 'status'}
-      className={`flex items-start gap-3 rounded-xl border p-4 text-sm font-medium ${
-        error
-          ? 'border-red-300 bg-red-50 text-red-800 night:border-red-900 night:bg-red-950 night:text-red-200'
-          : 'border-green-300 bg-green-50 text-green-800 night:border-green-900 night:bg-green-950 night:text-green-200'
-      }`}
-    >
-      <span aria-hidden="true" className="mt-px">{error ? '⚠️' : '✅'}</span>
-      <p>{children}</p>
-    </div>
-  )
 }

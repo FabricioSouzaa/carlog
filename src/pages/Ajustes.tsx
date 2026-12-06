@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { CarsSection } from '../components/CarsSection'
 import { PasswordForm } from '../components/PasswordForm'
-import { Notice } from '../components/ui'
+import { Notice } from '../components/Notice'
 import { validateBackup } from '../lib/backup'
 import { categoryColorClass } from '../lib/categoryColor'
 import { CATEGORY_NAME_MAX, MAX_BACKUP_BYTES } from '../lib/limits'
@@ -18,7 +18,11 @@ export function Ajustes({ api, email, theme }: { api: DataApi; email: string; th
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editName, setEditName] = useState('')
   const [notice, setNotice] = useState<{ text: string; error: boolean } | null>(null)
-  const setMessage = (text: string, error = false) => setNotice(text ? { text, error } : null)
+  const [noticeN, setNoticeN] = useState(0)
+  const setMessage = (text: string, error = false) => {
+    setNotice(text ? { text, error } : null)
+    if (text) setNoticeN((n) => n + 1)
+  }
   const [busy, setBusy] = useState(false)
   const [changingPassword, setChangingPassword] = useState(false)
   const [legacy, setLegacy] = useState(loadLegacyData)
@@ -116,7 +120,7 @@ export function Ajustes({ api, email, theme }: { api: DataApi; email: string; th
   return (
     <div className="mx-auto max-w-3xl space-y-5">
       <h1 className="font-display text-3xl">Ajustes</h1>
-      {notice && <Notice tone={notice.error ? 'error' : 'ok'}>{notice.text}</Notice>}
+      {notice && <Notice key={noticeN} tone={notice.error ? 'error' : 'ok'}>{notice.text}</Notice>}
 
       <section className="card space-y-3">
         <h2 className="font-semibold">Aparência</h2>
