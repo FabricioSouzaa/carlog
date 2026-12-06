@@ -115,6 +115,7 @@ export function SaleReport({ car, categories, expenses, onClose }: Props) {
                 <input type="checkbox" className="h-5 w-5 accent-blue-600" checked={showNotes} onChange={(e) => setShowNotes(e.target.checked)} />
                 Mostrar as observações
               </label>
+              {showNotes && <p className="muted ml-8">Confira: observações e descrições são texto livre e podem ter placa, CPF ou endereço.</p>}
             </div>
 
             {sorted.length === 0 ? (
@@ -202,6 +203,11 @@ export function SaleReport({ car, categories, expenses, onClose }: Props) {
         </p>
       )}
       <article className="mx-auto max-w-3xl px-6 py-8 sm:px-10">
+        {photos.loading && (
+          <p className="hidden rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 print:mb-4 print:block">
+            As fotos ainda estavam carregando quando a impressão começou. Cancele e imprima de novo em instantes.
+          </p>
+        )}
         <p className="text-xs font-semibold tracking-widest text-slate-500 uppercase">Carlog · histórico do veículo</p>
         <h1 className="font-display mt-1 text-3xl">{title}</h1>
         <p className="mt-1 text-sm text-slate-500">Gerado em {formatDate(todayISO())}</p>
@@ -248,9 +254,9 @@ export function SaleReport({ car, categories, expenses, onClose }: Props) {
               {showNotes && e.notes && <p className="mt-1 text-sm text-slate-600">{e.notes}</p>}
               {rowPhotos.length > 0 && (
                 <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
-                  {rowPhotos.map((id, i) =>
+                  {rowPhotos.map((id) =>
                     photos.urls[id] ? (
-                      <img key={id} src={photos.urls[id]} alt={`Foto ${i + 1} de ${e.description}`} className="report-photo max-h-64 w-full rounded-lg border border-slate-200 object-contain" />
+                      <img key={id} src={photos.urls[id]} alt={`Foto ${(e.attachments ?? []).indexOf(id) + 1} de ${e.description}`} className="report-photo max-h-64 w-full rounded-lg border border-slate-200 object-contain" />
                     ) : null,
                   )}
                 </div>

@@ -29,6 +29,8 @@ export function useReportPhotos(ids: string[], enabled: boolean) {
     return () => {
       cancelled = true
       created.forEach((u) => URL.revokeObjectURL(u))
+      // os endereços acima deixam de valer: sem zerar, voltar à escolha e entrar de novo mostraria fotos quebradas
+      setDone(null)
     }
   }, [ids, enabled])
 
