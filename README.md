@@ -5,10 +5,12 @@
 ## Funcionalidades
 
 - **Gastos:** cards com descrição, valor, data, categoria, tipo (manutenção, valorização ou rotina), quilometragem opcional e até 5 fotos (ex.: nota fiscal da oficina). Filtros por categoria, tipo e período, com o total acompanhando os filtros.
-- **Visão geral:** totais (geral, mês e ano), gráficos por mês, categoria e tipo, últimos gastos e custo por km.
+- **Vários veículos:** cada carro tem os próprios gastos e planejados (categorias são da conta). Seletor de carro no topo (com 2 ou mais carros) e cadastro em Ajustes → Carros. Dá para mover um lançamento de um carro para outro.
+- **Visão geral:** totais (geral, mês e ano), gráficos por mês, categoria e tipo, últimos gastos, custo por km e o **valor atual do carro pela tabela FIPE** (quando o carro está vinculado), com a variação desde o vínculo.
 - **Planejados:** gastos que ainda vão acontecer, com valor estimado (ou faixa), prioridade e link. Ao realizar, viram um gasto de verdade.
-- **Meu carro:** galeria de fotos do carro (toque no nome do app).
-- **Ajustes:** categorias personalizadas, backup em JSON e conta.
+- **Fotos:** galeria de fotos do carro.
+- **Relatório para venda:** PDF do histórico do carro para mostrar a um comprador. Você escolhe o que entra (por tipo e lançamento a lançamento) e quais fotos de nota aparecem, uma a uma. O PDF sai do seu aparelho, sem link público.
+- **Ajustes:** carros, categorias personalizadas, aparência (tema Sistema, Claro "Areia" ou Escuro "Marinho"), relatório para venda, backup em JSON (exportar e importar, com escolha do carro de destino) e conta.
 - **Landing e login:** quem não está logado vê uma página de apresentação em 5 seções (com animações ao rolar) e um login em tela dividida. O acesso é por pedido: o botão "Solicitar acesso pelo WhatsApp" abre uma conversa com a mensagem pronta.
 
 ## Stack
@@ -37,8 +39,8 @@ Requer Node.js 22.12+ e um projeto no [Supabase](https://supabase.com) (plano gr
 - **Os dados são protegidos no banco, não no front-end** (o código do site é público): cada tabela tem RLS ligada e cada usuário só enxerga as próprias linhas; as fotos ficam num bucket privado, em uma pasta por usuário. Veja `supabase/schema.sql`.
 - O bucket de fotos aceita só JPEG de até 3 MB. Em projetos criados antes dessa regra, rode `supabase/migrations/2026-10-21_limites-do-bucket.sql` no SQL Editor.
 - **CI** (`.github/workflows/ci.yml`): a cada PR roda lint, testes e build no GitHub. **Dependabot** (`.github/dependabot.yml`) abre PRs semanais de atualização.
-- **Cabeçalhos de segurança** (`vercel.json`): `nosniff`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy` e `Cross-Origin-Opener-Policy` já valem. A **CSP** (quais origens o site pode carregar) também vale: o navegador **bloqueia** o que não estiver na lista (scripts de fora, `eval`, conexões a outros servidores, o site dentro de um iframe). Se um dia o app passar a carregar algo de fora (fonte, imagem, API), a origem precisa entrar na CSP em `vercel.json`, senão some em silêncio; para testar uma mudança dessas, troque o nome do cabeçalho para `Content-Security-Policy-Report-Only` e olhe o console por mensagens `[Report Only]`.
-- Mudanças no banco depois da primeira instalação entram como arquivos novos em `supabase/migrations/` (o `schema.sql` só é rodado uma vez, no começo).
+- **Cabeçalhos de segurança** (`vercel.json`): `nosniff`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy` e `Cross-Origin-Opener-Policy` já valem. A **CSP** (quais origens o site pode carregar) também vale (inclui a API pública da tabela FIPE, `fipe.parallelum.com.br`): o navegador **bloqueia** o que não estiver na lista (scripts de fora, `eval`, conexões a outros servidores, o site dentro de um iframe). Se um dia o app passar a carregar algo de fora (fonte, imagem, API), a origem precisa entrar na CSP em `vercel.json`, senão some em silêncio; para testar uma mudança dessas, troque o nome do cabeçalho para `Content-Security-Policy-Report-Only` e olhe o console por mensagens `[Report Only]`.
+- Mudanças no banco depois da primeira instalação entram como arquivos novos em `supabase/migrations/`, que você roda no SQL Editor na ordem das datas (o `schema.sql` já reflete tudo e serve para instalações novas).
 
 ## Comandos
 
@@ -58,14 +60,15 @@ Qualquer host de sites estáticos serve (Vercel, Netlify, Cloudflare Pages). Def
 ```
 src/
   components/   cards, formulários, gráficos, logo, animações da landing
-  pages/        Landing, Login, Visão geral, Gastos, Planejados, Meu carro, Ajustes
+  pages/        Landing, Login, Visão geral, Gastos, Planejados, Fotos (Galeria), Ajustes
   storage/      única camada que fala com o Supabase (dados, fotos, backup)
-  lib/          cálculos puros (totais, filtros, logo, link do WhatsApp) com testes
+  lib/          regras e cálculos puros (totais, filtros, carros, FIPE, relatório, backup) com testes
   config.ts     nome do app e WhatsApp de acesso
 design/         arte-fonte do ícone e script que gera os SVGs (`node design/build-icons.mjs`)
 public/         ícones do PWA, favicon e fonte
 supabase/
   schema.sql    esquema do banco e regras de acesso
+  migrations/   mudanças do banco depois da instalação (AAAA-MM-DD_nome.sql)
 ```
 
 Detalhes de produto e decisões em [`CLAUDE.md`](CLAUDE.md).
