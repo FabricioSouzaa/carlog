@@ -69,7 +69,7 @@ export function Ajustes({ api, email, theme }: { api: DataApi; email: string; th
   }
 
   function exportJson() {
-    const blob = new Blob([JSON.stringify(api.allData, null, 2)], { type: 'application/json' })
+    const blob = new Blob([JSON.stringify({ ...api.allData, services: api.allData.services.filter((s) => api.allData.expenses.some((e) => e.serviceId === s.id)) }, null, 2)], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url

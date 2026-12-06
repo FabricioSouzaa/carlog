@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { carFromRow, carToRow, expenseFromRow, expenseToRow, plannedFromRow, plannedToRow } from './mappers'
+import { carFromRow, carToRow, expenseFromRow, expenseToRow, plannedFromRow, plannedToRow, serviceFromRow, serviceToRow } from './mappers'
 import type { Expense, PlannedExpense } from '../types'
 
 describe('mappers', () => {
@@ -45,5 +45,16 @@ describe('mappers', () => {
     const row = carToRow({ id: 'k', name: 'Gol' })
     expect(row.model).toBeNull()
     expect(carFromRow(row).year).toBeUndefined()
+  })
+  it('gasto: serviceId vai e volta; sem série vira null e undefined', () => {
+    const e: Expense = { id: 'a', description: 'x', amount: 1, date: '2026-10-01', categoryId: 'c', carId: 'k', type: 'routine', serviceId: 's', createdAt: 't' }
+    expect(expenseToRow(e).service_id).toBe('s')
+    expect(expenseFromRow({ ...expenseToRow(e), created_at: 't' }).serviceId).toBe('s')
+    expect(expenseToRow({ ...e, serviceId: undefined }).service_id).toBeNull()
+  })
+  it('série: ida e volta, intervalo opcional', () => {
+    const s = { id: 's', carId: 'k', name: 'Óleo', everyKm: 10000 }
+    expect(serviceFromRow(serviceToRow(s))).toEqual({ ...s, everyMonths: undefined })
+    expect(serviceToRow(s).every_months).toBeNull()
   })
 })

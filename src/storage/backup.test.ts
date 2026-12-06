@@ -7,6 +7,7 @@ const remote = vi.hoisted(() => ({
   insertCategories: vi.fn(),
   insertExpenses: vi.fn(),
   insertPlanned: vi.fn(),
+  insertServices: vi.fn(),
 }))
 const images = vi.hoisted(() => ({ saveImage: vi.fn(), deleteImage: vi.fn() }))
 const legacy = vi.hoisted(() => ({ getLegacyImage: vi.fn() }))
@@ -31,6 +32,7 @@ beforeEach(() => {
   remote.insertCategories.mockResolvedValue(undefined)
   remote.insertExpenses.mockResolvedValue(undefined)
   remote.insertPlanned.mockResolvedValue(undefined)
+  remote.insertServices.mockResolvedValue(undefined)
   legacy.getLegacyImage.mockResolvedValue(new Blob(['x']))
   images.saveImage.mockResolvedValue(undefined)
   images.deleteImage.mockResolvedValue(undefined)
@@ -105,5 +107,48 @@ describe('importInto: carros', () => {
     remote.fetchAll.mockResolvedValue({ cars: [{ id: 'car1', name: 'Meu carro' }, { id: 'car2', name: 'Outro' }], categories: [{ id: 'fb', name: 'Outros', isFallback: true }], expenses: [], planned: [] })
     await importInto(source, { carId: 'car2' })
     expect(remote.insertExpenses.mock.calls[0][0][0].carId).toBe('car2')
+  })
+})
+
+describe('importInto: séries de gasto recorrente', () => {
+  const withSeries: BackupData = {
+    cars: [{ id: 'k9', name: 'Meu carro' }],
+    services: [{ id: 'sv1', carId: 'k9', name: 'Óleo', everyKm: 10000 }],
+    categories: [{ id: 'c1', name: 'Peças' }],
+    expenses: [
+      { id: 'e1', description: 'Óleo 1', amount: 100, date: '2026-01-01', categoryId: 'c1', carId: 'k9', type: 'maintenance', serviceId: 'sv1', createdAt: 't' },
+      { id: 'e2', description: 'Sem série', amount: 10, date: '2026-01-02', categoryId: 'c1', carId: 'k9', type: 'routine', serviceId: 'nao-veio', createdAt: 't' },
+    ],
+    planned: [],
+  }
+  it('cria as séries com id novo no carro certo, antes dos gastos, e religa os gastos', async () => {
+    await importInto(withSeries)
+    const [created] = remote.insertServices.mock.calls[0]
+    expect(created).toHaveLength(1)
+    expect(created[0]).toMatchObject({ name: 'Óleo', everyKm: 10000, carId: 'car1' })
+    expect(created[0].id).not.toBe('sv1')
+    const [expenses] = remote.insertExpenses.mock.calls[0]
+    expect(expenses[0].serviceId).toBe(created[0].id)
+    expect(expenses[1].serviceId).toBeUndefined() // a série dele não veio no arquivo
+    expect(remote.insertServices.mock.invocationCallOrder[0]).toBeLessThan(remote.insertExpenses.mock.invocationCallOrder[0])
+  })
+  it('série vai para o carro do primeiro gasto dela; gasto noutro carro entra sem série', async () => {
+    remote.fetchAll.mockResolvedValue({ cars: [{ id: 'car1', name: 'Meu carro' }], categories: [{ id: 'fb', name: 'Outros', isFallback: true }], expenses: [], planned: [] })
+    const mixed: BackupData = {
+      cars: [{ id: 'kA', name: 'Meu carro' }, { id: 'kB', name: 'Outro' }],
+      services: [{ id: 'sv', carId: 'kA', name: 'Óleo', everyKm: 1000 }],
+      categories: [{ id: 'c1', name: 'Peças' }],
+      expenses: [
+        { id: 'e1', description: 'a', amount: 1, date: '2026-01-01', categoryId: 'c1', carId: 'kB', type: 'maintenance', serviceId: 'sv', createdAt: 't' },
+        { id: 'e2', description: 'b', amount: 1, date: '2026-01-02', categoryId: 'c1', carId: 'kA', type: 'maintenance', serviceId: 'sv', createdAt: 't' },
+      ],
+      planned: [],
+    }
+    await importInto(mixed)
+    const [created] = remote.insertServices.mock.calls[0]
+    const [expenses] = remote.insertExpenses.mock.calls[0]
+    expect(created[0].carId).toBe(expenses[0].carId) // carro "Outro" (criado agora)
+    expect(expenses[0].serviceId).toBe(created[0].id)
+    expect(expenses[1].serviceId).toBeUndefined() // outro carro: sem série
   })
 })

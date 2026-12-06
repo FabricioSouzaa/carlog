@@ -1,4 +1,4 @@
-import type { Car, Category, Expense, PlannedExpense } from '../types'
+import type { Car, Category, Expense, PlannedExpense, Service } from '../types'
 
 // Conversão entre as linhas do banco (snake_case) e os tipos do app.
 
@@ -7,11 +7,12 @@ export interface CarRow {
   fipe_brand_id: string | null; fipe_model_id: string | null; fipe_year_id: string | null
   fipe_label: string | null; fipe_base_price: number | null; fipe_base_month: string | null
 }
+export interface ServiceRow { id: string; car_id: string; name: string; every_km: number | null; every_months: number | null }
 export interface CategoryRow { id: string; name: string; is_fallback: boolean }
 export interface ExpenseRow {
   id: string; description: string; amount: number; date: string; category_id: string; car_id: string
   type: Expense['type']; odometer: number | null; notes: string | null
-  attachments: string[] | null; created_at: string
+  attachments: string[] | null; service_id: string | null; created_at: string
 }
 export interface PlannedRow {
   id: string; description: string; estimated_amount: number; estimated_max: number | null
@@ -45,6 +46,21 @@ export const carToRow = (c: Car) => ({
   fipe_base_month: c.fipe?.baseMonth ?? null,
 })
 
+export const serviceFromRow = (r: ServiceRow): Service => ({
+  id: r.id,
+  carId: r.car_id,
+  name: r.name,
+  everyKm: r.every_km ?? undefined,
+  everyMonths: r.every_months ?? undefined,
+})
+export const serviceToRow = (s: Service) => ({
+  id: s.id,
+  car_id: s.carId,
+  name: s.name,
+  every_km: s.everyKm ?? null,
+  every_months: s.everyMonths ?? null,
+})
+
 export const categoryFromRow = (r: CategoryRow): Category => ({ id: r.id, name: r.name, isFallback: r.is_fallback || undefined })
 
 export const expenseFromRow = (r: ExpenseRow): Expense => ({
@@ -58,6 +74,7 @@ export const expenseFromRow = (r: ExpenseRow): Expense => ({
   odometer: r.odometer ?? undefined,
   notes: r.notes ?? undefined,
   attachments: r.attachments && r.attachments.length > 0 ? r.attachments : undefined,
+  serviceId: r.service_id ?? undefined,
   createdAt: r.created_at,
 })
 
@@ -72,6 +89,7 @@ export const expenseToRow = (e: Expense) => ({
   odometer: e.odometer ?? null,
   notes: e.notes ?? null,
   attachments: e.attachments ?? [],
+  service_id: e.serviceId ?? null,
   created_at: e.createdAt,
 })
 

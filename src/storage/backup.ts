@@ -1,5 +1,5 @@
 import { newId } from '../lib/id'
-import type { BackupData, Car, Category, Expense, PlannedExpense } from '../types'
+import type { BackupData, Car, Category, Expense, PlannedExpense, Service } from '../types'
 import { cleanupOnError } from './cleanup'
 import { deleteImage, saveImage } from './images'
 import { getLegacyImage } from './legacy'
@@ -62,11 +62,31 @@ export async function importInto(
   const mapCar = (old?: string) => (old ? carMap.get(old) : undefined) ?? target.id
   const mapCategory = (old: string) => categoryMap.get(old) ?? fallback.id
 
+  // séries de gasto recorrente: ids novos, no carro de destino; um gasto cuja série não veio no arquivo entra sem série
+  const serviceMap = new Map<string, string>() // id antigo -> id novo
+  const serviceCar = new Map<string, string>() // id novo -> carro da série
+  const servicesToCreate: Service[] = []
+  for (const s of source.services ?? []) {
+    const id = newId()
+    serviceMap.set(s.id, id)
+    // a série fica no carro do primeiro gasto dela (os dois precisam estar no mesmo carro); sem gasto, no carro que veio com ela
+    const first = source.expenses.find((e) => e.serviceId === s.id)
+    const carId = mapCar(first ? first.carId : s.carId)
+    serviceCar.set(id, carId)
+    servicesToCreate.push({ id, carId, name: s.name.trim(), everyKm: s.everyKm, everyMonths: s.everyMonths })
+  }
+  await remote.insertServices(servicesToCreate)
+
   let photos = 0
   const uploaded: string[] = [] // fotos já no Storage: se o servidor recusar os gastos, saem de lá (não ficam órfãs nem duplicam na nova tentativa)
   let photosSkipped = 0
   const expenseMap = new Map<string, string>()
   const expenses: Expense[] = []
+  // só mantém a ligação com a série se o gasto cai no mesmo carro dela (backup incoerente entra sem série)
+  const linkedService = (e: { serviceId?: string; carId?: string }) => {
+    const id = e.serviceId ? serviceMap.get(e.serviceId) : undefined
+    return id && serviceCar.get(id) === mapCar(e.carId) ? id : undefined
+  }
   const dropUploaded = () => Promise.allSettled(uploaded.map((id) => deleteImage(id)))
   try {
     for (const e of source.expenses) {
@@ -90,7 +110,7 @@ export async function importInto(
           photos++
         }
       }
-      expenses.push({ ...e, id, categoryId: mapCategory(e.categoryId), carId: mapCar(e.carId), attachments: attachments.length ? attachments : undefined })
+      expenses.push({ ...e, id, categoryId: mapCategory(e.categoryId), carId: mapCar(e.carId), serviceId: linkedService(e), attachments: attachments.length ? attachments : undefined })
     }
   } catch (e) {
     // qualquer falha no meio do envio das fotos: as que já subiram saem do Storage antes de repassar o erro

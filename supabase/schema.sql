@@ -52,6 +52,23 @@ create unique index cars_user_name_idx on public.cars (user_id, lower(name));
 -- alvo das chaves compostas (gastos e planejados → carro; ver migrations/2026-11-26_veiculos-expandir.sql e 2026-11-28_veiculos-contrair.sql)
 create unique index cars_user_id_id_idx on public.cars (user_id, id);
 
+-- série de gasto recorrente (ver migrations/2026-12-07_gasto-recorrente.sql): intervalo em km e/ou em meses
+create table public.services (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  car_id uuid not null,
+  name text not null check (length(trim(name)) > 0),
+  every_km integer check (every_km between 1 and 1000000),
+  every_months integer check (every_months between 1 and 240),
+  created_at timestamptz not null default now(),
+  -- cascade: carro sem gastos leva embora as séries vazias dele (carro COM gastos continua protegido pela chave dos gastos, que recusa e desfaz tudo)
+  constraint services_user_car_fk foreign key (user_id, car_id) references public.cars (user_id, id) on delete cascade,
+  constraint services_name_len check (char_length(name) <= 200),
+  constraint services_interval check (every_km is not null or every_months is not null)
+);
+create unique index services_user_id_id_idx on public.services (user_id, id);
+create index services_user_car_idx on public.services (user_id, car_id);
+
 create table public.expenses (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
@@ -64,10 +81,13 @@ create table public.expenses (
   odometer integer check (odometer >= 0),
   notes text,
   attachments text[] not null default '{}', -- ids das fotos no Storage (máx. 5)
+  service_id uuid, -- série de gasto recorrente (opcional)
   created_at timestamptz not null default now(),
   -- chave composta: só aceita categoria do mesmo usuário (o RLS não vale dentro da checagem de uma FK simples)
   constraint expenses_user_category_fk foreign key (user_id, category_id) references public.categories (user_id, id) on delete restrict,
   constraint expenses_user_car_fk foreign key (user_id, car_id) references public.cars (user_id, id) on delete no action,
+  -- set null só em service_id: um set null simples também zeraria user_id (obrigatório). Postgres 15+.
+  constraint expenses_user_service_fk foreign key (user_id, service_id) references public.services (user_id, id) on delete set null (service_id),
   -- limites de tamanho (iguais aos de src/lib/limits.ts; mesmos nomes da migração 2026-11-17)
   constraint expenses_description_len check (char_length(description) <= 200),
   constraint expenses_notes_len check (char_length(notes) <= 2000),
@@ -78,6 +98,7 @@ create index expenses_user_date_idx on public.expenses (user_id, date desc);
 -- índices nas colunas que apontam (apagar categoria/gasto procura quem ainda usa)
 create index expenses_user_category_idx on public.expenses (user_id, category_id);
 create index expenses_user_car_idx on public.expenses (user_id, car_id);
+create index expenses_user_service_idx on public.expenses (user_id, service_id);
 
 create table public.planned_expenses (
   id uuid primary key default gen_random_uuid(),
@@ -109,6 +130,7 @@ create index planned_user_car_idx on public.planned_expenses (user_id, car_id);
 
 alter table public.cars enable row level security;
 alter table public.categories enable row level security;
+alter table public.services enable row level security;
 alter table public.expenses enable row level security;
 alter table public.planned_expenses enable row level security;
 
@@ -130,6 +152,8 @@ create policy "own rows update" on public.cars for update to authenticated
   using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 create policy "own rows delete" on public.cars for delete to authenticated
   using (user_id = (select auth.uid()));
+create policy "own rows" on public.services for all to authenticated
+  using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 create policy "own rows" on public.expenses for all to authenticated
   using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 create policy "own rows" on public.planned_expenses for all to authenticated
@@ -230,6 +254,7 @@ set search_path = public
 as $$
 declare
   v_expense uuid;
+  v_service uuid;
 begin
   if p_kind = 'expense' then
     update public.expenses set car_id = p_car_id where id = p_id;
@@ -237,6 +262,7 @@ begin
       raise exception 'Gasto não encontrado.' using errcode = 'P0002';
     end if;
     update public.planned_expenses set car_id = p_car_id where expense_id = p_id;
+    v_expense := p_id;
   elsif p_kind = 'planned' then
     update public.planned_expenses set car_id = p_car_id where id = p_id returning expense_id into v_expense;
     if not found then
@@ -247,6 +273,16 @@ begin
     end if;
   else
     raise exception 'Tipo inválido.' using errcode = '22023';
+  end if;
+  -- gasto de uma série: a série inteira (e os planejados ligados aos gastos dela) vai junto
+  if v_expense is not null then
+    select service_id into v_service from public.expenses where id = v_expense;
+    if v_service is not null then
+      update public.services set car_id = p_car_id where id = v_service;
+      update public.planned_expenses set car_id = p_car_id
+        where expense_id in (select id from public.expenses where service_id = v_service);
+      update public.expenses set car_id = p_car_id where service_id = v_service;
+    end if;
   end if;
 end;
 $$;

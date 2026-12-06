@@ -1,19 +1,23 @@
 import { useState } from 'react'
 import { categoryColorClass } from '../lib/categoryColor'
 import { formatCurrency, formatDate, formatKm } from '../lib/format'
-import type { Category, Expense } from '../types'
+import { intervalText } from '../lib/services'
+import type { Category, Expense, Service } from '../types'
 import { StoredImage } from './StoredImage'
 import { Modal, TypeBadge } from './ui'
 
 interface Props {
   expense: Expense
   category?: Category
+  /** série a que o gasto pertence e, se há, o previsto × feito dele ("adiantado 800 km") */
+  service?: Service
+  deltaText?: string
   onEdit: () => void
   onDelete: () => void
 }
 
 /** Uma linha da lista de gastos: data, categoria colorida e km acima do nome; valor e tipo à direita. */
-export function ExpenseCard({ expense, category, onEdit, onDelete }: Props) {
+export function ExpenseCard({ expense, category, service, deltaText, onEdit, onDelete }: Props) {
   const [viewing, setViewing] = useState<string | null>(null)
   const categoryName = category?.name ?? 'Sem categoria'
   return (
@@ -33,6 +37,12 @@ export function ExpenseCard({ expense, category, onEdit, onDelete }: Props) {
           <TypeBadge type={expense.type} />
         </div>
       </div>
+      {service && (
+        <p className="mt-1 text-xs text-ink-soft">
+          <span aria-hidden="true">↻ </span>Série “{service.name}” ({intervalText(service)})
+          {deltaText && <> · <span className="font-medium text-ink">{deltaText}</span></>}
+        </p>
+      )}
       {expense.notes && <p className="mt-2 text-sm text-ink-soft">{expense.notes}</p>}
       {expense.attachments && expense.attachments.length > 0 && (
         <div className="mt-3 flex flex-wrap gap-2">

@@ -1,5 +1,5 @@
 import { supabase } from '../supabase'
-import type { AppData, Car, Category, Expense, PlannedExpense } from '../types'
+import type { AppData, Car, Category, Expense, PlannedExpense, Service } from '../types'
 import {
   CAR_COLUMNS,
   carFromRow,
@@ -9,10 +9,13 @@ import {
   expenseToRow,
   plannedFromRow,
   plannedToRow,
+  serviceFromRow,
+  serviceToRow,
   type CarRow,
   type CategoryRow,
   type ExpenseRow,
   type PlannedRow,
+  type ServiceRow,
 } from './mappers'
 
 // Única camada que fala com o banco. user_id é preenchido pelo próprio banco (auth.uid()).
@@ -24,18 +27,38 @@ function check<T>(res: { data: T | null; error: { message: string; code?: string
 }
 
 export async function fetchAll(): Promise<AppData> {
-  const [cars, cats, exps, plans] = await Promise.all([
+  const [cars, cats, exps, plans, services] = await Promise.all([
     supabase.from('cars').select(CAR_COLUMNS).order('created_at').order('id'),
     supabase.from('categories').select('id,name,is_fallback').order('created_at'),
     supabase.from('expenses').select('*').order('created_at'),
     supabase.from('planned_expenses').select('*').order('created_at'),
+    supabase.from('services').select('id,car_id,name,every_km,every_months').order('created_at').order('id'),
   ])
   return {
     cars: check<CarRow[]>(cars).map(carFromRow),
     categories: check<CategoryRow[]>(cats).map(categoryFromRow),
     expenses: check<ExpenseRow[]>(exps).map(expenseFromRow),
     planned: check<PlannedRow[]>(plans).map(plannedFromRow),
+    services: check<ServiceRow[]>(services).map(serviceFromRow),
   }
+}
+
+/**
+ * Grava a série. Nova: cria (mesmo id a cada tentativa, então reenviar não duplica). Existente: só nome e intervalos, NUNCA o carro,
+ * que só muda por `moveToCar` (um aparelho desatualizado não desfaz uma mudança de carro feita em outro).
+ */
+export async function saveService(s: Service, isNew: boolean): Promise<void> {
+  if (isNew) {
+    check(await supabase.from('services').upsert(serviceToRow(s), { onConflict: 'id' }))
+    return
+  }
+  const { id, car_id: _car, ...row } = serviceToRow(s)
+  check(await supabase.from('services').update(row).eq('id', id))
+}
+
+export async function insertServices(list: Service[]): Promise<void> {
+  if (list.length === 0) return
+  check(await supabase.from('services').insert(list.map(serviceToRow)))
 }
 
 export async function insertExpenses(list: Expense[]): Promise<void> {

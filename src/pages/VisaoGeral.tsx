@@ -1,7 +1,9 @@
-import { lazy, Suspense, useMemo, type ReactNode } from 'react'
+import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react'
 import { CategoryBars, TypeStack } from '../components/Charts'
 import { ErrorBoundary } from '../components/ErrorBoundary'
+import { ExpenseForm } from '../components/ExpenseForm'
 import { FipeCard } from '../components/FipeCard'
+import { UpcomingCard } from '../components/UpcomingCard'
 import { EmptyState } from '../components/ui'
 import { categoryColorClass } from '../lib/categoryColor'
 import {
@@ -16,6 +18,8 @@ import {
   totalForYear,
 } from '../lib/calc'
 import { formatCurrency, formatDate, todayISO } from '../lib/format'
+import { currentOdometer, upcoming } from '../lib/services'
+import type { Expense } from '../types'
 import type { DataApi } from '../useData'
 
 // o Recharts é pesado: só é baixado quando a Visão geral tem gráfico para mostrar
@@ -50,6 +54,7 @@ function Panel({ title, aside, children }: { title: string; aside?: ReactNode; c
 export function VisaoGeral({ api }: { api: DataApi }) {
   const { expenses, categories, planned } = api.data
   const today = todayISO()
+  const [repeating, setRepeating] = useState<Expense | null>(null) // "Registrar de novo" a partir do último gasto de uma série
 
   const stats = useMemo(
     () => ({
@@ -62,8 +67,10 @@ export function VisaoGeral({ api }: { api: DataApi }) {
       recent: sortByDateDesc(expenses).slice(0, 5),
       perKm: costPerKm(expenses),
       planned: plannedTotals(planned),
+      upcoming: upcoming(api.data.services, expenses, today),
+      odometer: currentOdometer(expenses),
     }),
-    [expenses, categories, planned, today],
+    [expenses, categories, planned, today, api.data.services],
   )
 
   const activeCar = api.data.cars.find((c) => c.id === api.activeCarId)
@@ -93,6 +100,27 @@ export function VisaoGeral({ api }: { api: DataApi }) {
       </section>
 
       <FipeCard carName={activeCarName} fipe={activeCar?.fipe} />
+
+      <UpcomingCard items={stats.upcoming} odometer={stats.odometer} onRepeat={setRepeating} />
+      {repeating && (
+        <ExpenseForm
+          title="Registrar de novo"
+          submitLabel="Registrar gasto"
+          categories={categories}
+          services={stats.upcoming.map((n) => n.service)}
+          initial={{
+            description: repeating.description,
+            amount: repeating.amount,
+            categoryId: repeating.categoryId,
+            type: repeating.type,
+            serviceId: repeating.serviceId,
+            // sugestão: o km atual do carro (sem km no novo gasto, o cartão não consegue calcular o próximo vencimento)
+            odometer: stats.odometer?.km,
+          }}
+          onSubmit={(input) => api.addExpense(input)}
+          onClose={() => setRepeating(null)}
+        />
+      )}
 
       {expenses.length === 0 ? (
         <EmptyState>Registre seu primeiro gasto na aba “Gastos” para ver os gráficos aqui.</EmptyState>
