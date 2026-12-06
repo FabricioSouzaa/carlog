@@ -105,13 +105,12 @@ export function SaleReport({ car: openedCar, categories, expenses: openedWith, o
         </header>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
           <div className="mx-auto max-w-2xl space-y-5 p-4">
-            <p className="muted">
-              Escolha o que o comprador vai ver{car ? ` de ${car.name}` : ''}. As fotos das notas só entram se você marcar uma a uma (nota pode ter CPF, placa ou endereço).
-            </p>
+            <p className="muted">Siga os 3 passos para montar o que o comprador vai ver{car ? ` de ${car.name}` : ''}.</p>
 
-            <fieldset>
-              <legend className="label">Quais tipos de gasto entram?</legend>
-              <p className="muted mb-2">Toque para marcar ou desmarcar. Depois você ainda pode ajustar lançamento a lançamento, na lista abaixo.</p>
+            <fieldset className="card space-y-3">
+              <legend className="sr-only">Tipos de gasto</legend>
+              <h3 className="text-base font-semibold"><span className="mr-2 inline-flex h-6 w-6 items-center justify-center rounded-full bg-wash text-sm text-wash-ink" aria-hidden="true">1</span>Quais tipos de gasto entram?</h3>
+              <p className="muted">Toque para marcar ou desmarcar. Na lista do passo 3 você ainda ajusta lançamento a lançamento.</p>
               <div className="flex flex-wrap gap-2">
                 {TYPES.map((t) => {
                   const ofType = expenses.filter((e) => e.type === t)
@@ -135,7 +134,8 @@ export function SaleReport({ car: openedCar, categories, expenses: openedWith, o
               </div>
             </fieldset>
 
-            <div className="space-y-2">
+            <section className="card space-y-3">
+              <h3 className="text-base font-semibold"><span className="mr-2 inline-flex h-6 w-6 items-center justify-center rounded-full bg-wash text-sm text-wash-ink" aria-hidden="true">2</span>O que mostrar</h3>
               <label className="flex items-center gap-3 text-sm">
                 <input type="checkbox" className="h-5 w-5 accent-blue-600" checked={showAmounts} onChange={(e) => setShowAmounts(e.target.checked)} />
                 Mostrar os valores (R$)
@@ -145,16 +145,18 @@ export function SaleReport({ car: openedCar, categories, expenses: openedWith, o
                 Mostrar as observações
               </label>
               {showNotes && <p className="muted ml-8">Confira: observações e descrições são texto livre e podem ter placa, CPF ou endereço.</p>}
-            </div>
+            </section>
 
+            <section className="card space-y-3">
+              <h3 className="text-base font-semibold"><span className="mr-2 inline-flex h-6 w-6 items-center justify-center rounded-full bg-wash text-sm text-wash-ink" aria-hidden="true">3</span>Lançamentos e fotos das notas</h3>
             {expenses.some((e) => e.attachments && e.attachments.length > 0) && (
               <p className="rounded-xl border border-line bg-wash p-3 text-sm text-wash-ink">
-                <strong>Fotos das notas:</strong> nenhuma entra no PDF sozinha. Nos lançamentos que têm foto, marque o quadradinho no canto de cada miniatura para ela aparecer no relatório.
+                <strong>Fotos das notas:</strong> nenhuma entra no PDF sozinha (nota pode ter CPF, placa ou endereço). Marque o quadradinho no canto de cada miniatura para ela aparecer.
               </p>
             )}
 
             {sorted.length === 0 ? (
-              <p className="card py-8 text-center text-ink-soft">Este carro ainda não tem gastos para entrar no relatório.</p>
+              <p className="py-8 text-center text-ink-soft">Este carro ainda não tem gastos para entrar no relatório.</p>
             ) : (
               <ul className="divide-y divide-rule">
                 {sorted.map((e) => {
@@ -194,6 +196,7 @@ export function SaleReport({ car: openedCar, categories, expenses: openedWith, o
                 })}
               </ul>
             )}
+            </section>
           </div>
         </div>
         <footer className="shrink-0 border-t border-line px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
