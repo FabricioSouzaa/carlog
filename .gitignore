@@ -30,6 +30,7 @@ dist-ssr
 # Fotos pessoais do carro (têm placa): sobem pelo app, para o armazenamento privado, nunca pelo git
 car-photos/
 
-# Cópias soltas que o Finder cria ("arquivo 2.ts"): nunca entram no git (já entraram por engano duas vezes)
+# Cópias soltas que o Finder cria ("arquivo 2.ts", ou pasta "components 2"): nunca entram no git (já entraram por engano duas vezes).
+# O padrão é largo de propósito: um arquivo legítimo com " 2." no nome (ex.: "mockup 2.png") também seria ignorado; se precisar, git add -f.
 * 2
 * 2.*
