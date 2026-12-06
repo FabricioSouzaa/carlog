@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { passwordProblem, passwordUpdateError } from '../lib/password'
 import { supabase } from '../supabase'
-import { Notice } from './ui'
-import { useFormError } from './useFormError'
+import { Notice } from './Notice'
+import { useFormError } from '../useFormError'
 
 interface Props {
   /** `othersSignedOut`: false se a senha mudou mas não foi possível desconectar os outros aparelhos */

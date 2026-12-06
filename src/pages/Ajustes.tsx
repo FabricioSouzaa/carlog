@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { CarsSection } from '../components/CarsSection'
 import { PasswordForm } from '../components/PasswordForm'
-import { Notice } from '../components/ui'
+import { Notice } from '../components/Notice'
 import { validateBackup } from '../lib/backup'
 import { categoryColorClass } from '../lib/categoryColor'
 import { CATEGORY_NAME_MAX, MAX_BACKUP_BYTES } from '../lib/limits'

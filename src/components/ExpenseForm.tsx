@@ -8,9 +8,10 @@ import { deleteImage, saveImage } from '../storage/images'
 import type { ExpenseInput } from '../useData'
 import { EXPENSE_TYPE_HINT, EXPENSE_TYPE_LABEL, type Car, type Category, type ExpenseType } from '../types'
 import { CarField } from './CarField'
-import { useFormError } from './useFormError'
+import { useFormError } from '../useFormError'
 import { StoredImage } from './StoredImage'
-import { Modal, Notice } from './ui'
+import { Modal } from './ui'
+import { Notice } from './Notice'
 
 const TYPES: ExpenseType[] = ['maintenance', 'upgrade', 'routine']
 

@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { getQuote, listBrands, listModels, listYears, type FipeOption } from '../lib/fipe'
 import type { FipeLink } from '../types'
-import { Modal, Notice } from './ui'
-import { useFormError } from './useFormError'
+import { Modal } from './ui'
+import { Notice } from './Notice'
+import { useFormError } from '../useFormError'
 
 /** Pede um tipo de lista (marcas, modelos ou anos) à FIPE e guarda o resultado; trata falha e troca de escolha. */
 function useOptions(key: string | null, load: (s: AbortSignal) => Promise<FipeOption[]>) {

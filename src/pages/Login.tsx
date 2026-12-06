@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Logo } from '../components/Logo'
-import { Notice } from '../components/ui'
+import { Notice } from '../components/Notice'
+import { useFormError } from '../useFormError'
 import { ACCESS_MESSAGE, ACCESS_WHATSAPP, APP_NAME, APP_SLOGAN } from '../config'
 import { loginErrorMessage, RECOVERY_SENT, recoveryErrorMessage } from '../lib/authErrors'
 import { whatsappLink } from '../lib/whatsapp'
@@ -11,7 +12,7 @@ export function Login({ notice = null, onBack }: { notice?: string | null; onBac
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [message, setMessage] = useState(notice ?? '')
+  const [message, setMessage, messageKey] = useFormError(notice ?? '')
   const [info, setInfo] = useState('')
   const [wrongPassword, setWrongPassword] = useState(false) // errou a senha ao menos uma vez: só então oferece "Esqueci minha senha"
   const [cooling, setCooling] = useState(false) // botão de recuperação travado por 60 s depois de um envio (só nesta tela; o Supabase também limita no servidor)
@@ -101,7 +102,7 @@ export function Login({ notice = null, onBack }: { notice?: string | null; onBac
               </div>
             </div>
             {info && <Notice tone="ok" scheme="system">{info}</Notice>}
-            {message && <Notice tone="error" scheme="system">{message}</Notice>}
+            {message && <Notice key={messageKey} tone="error" scheme="system">{message}</Notice>}
             <button type="submit" className="btn-primary w-full !py-3 !text-base !font-semibold" disabled={busy}>
               {busy ? 'Aguarde…' : 'Entrar'}
             </button>

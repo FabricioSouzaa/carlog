@@ -14,8 +14,9 @@ import {
   type Priority,
 } from '../types'
 import { CarField } from './CarField'
-import { useFormError } from './useFormError'
-import { Modal, Notice } from './ui'
+import { useFormError } from '../useFormError'
+import { Modal } from './ui'
+import { Notice } from './Notice'
 
 const TYPES: ExpenseType[] = ['maintenance', 'upgrade', 'routine']
 const PRIORITIES: Priority[] = ['low', 'medium', 'high']

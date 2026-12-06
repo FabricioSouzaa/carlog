@@ -3,6 +3,7 @@ import { AppError } from './lib/appError'
 import { diffAttachments } from './lib/attachments'
 import { deleteCarBlocker, forCar, linkedToMove, resolveActiveCarId } from './lib/cars'
 import { newId } from './lib/id'
+import { useFormError } from './useFormError'
 import { importInto, type ImportResult } from './storage/backup'
 import { cleanupOnError, insertOnce, thenCleanup } from './storage/cleanup'
 import { deleteImage } from './storage/images'
@@ -38,7 +39,7 @@ const EMPTY: AppData = { cars: [], categories: [], expenses: [], planned: [] }
 export function useData(userId: string) {
   const [data, setData] = useState<AppData>(EMPTY)
   const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
+  const [error, setError, errorKey] = useFormError()
   const [storedCar, setStoredCar] = useState(() => readActiveCar(userId))
   const activeCarId = resolveActiveCarId(data.cars, storedCar)
 
@@ -86,7 +87,7 @@ export function useData(userId: string) {
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [setError])
 
   useEffect(() => {
     let alive = true
@@ -98,7 +99,7 @@ export function useData(userId: string) {
     return () => {
       alive = false
     }
-  }, [])
+  }, [setError])
 
   const persist = useCallback(
     (op: Promise<unknown>) => {
@@ -107,7 +108,7 @@ export function useData(userId: string) {
         void refresh()
       })
     },
-    [refresh],
+    [refresh, setError],
   )
 
   // Criar e editar gasto/planejado só mexem na tela DEPOIS de o servidor confirmar e devolvem a falha ao formulário,
@@ -301,6 +302,7 @@ export function useData(userId: string) {
     allData: data,
     loading,
     error,
+    errorKey,
     clearError: () => setError(''),
     activeCarId,
     setActiveCar,

@@ -4,7 +4,7 @@ import { ErrorBoundary } from './components/ErrorBoundary'
 import { CarSwitcher } from './components/CarSwitcher'
 import { NavIcon } from './components/NavIcons'
 import { SideNav } from './components/SideNav'
-import { Notice } from './components/ui'
+import { Notice } from './components/Notice'
 import { readMenuPinned, saveMenuPinned } from './lib/menu'
 import { Logo } from './components/Logo'
 import { APP_NAME } from './config'
@@ -180,7 +180,7 @@ function Main({ email, userId }: { email: string; userId: string }) {
       <main className={`mx-auto max-w-6xl p-4 pb-40 transition-[padding] duration-200 motion-reduce:transition-none md:py-8 md:pr-10 md:pb-16 ${pinned ? 'md:pl-72' : 'md:pl-29'}`}>
         {api.error && (
           <div className="mb-4">
-            <Notice tone="error" action={{ label: 'Fechar', onClick: api.clearError }}>{api.error}</Notice>
+            <Notice key={api.errorKey} tone="error" action={{ label: 'Fechar', onClick: api.clearError }}>{api.error}</Notice>
           </div>
         )}
         <ErrorBoundary key={tab} message={SCREEN_ERROR}>

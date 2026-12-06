@@ -1,5 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
-import { Notice } from './ui'
+import { Notice } from './Notice'
 
 interface Props {
   children: ReactNode
