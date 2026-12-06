@@ -34,3 +34,6 @@ car-photos/
 # O padrão é largo de propósito: um arquivo legítimo com " 2." no nome (ex.: "mockup 2.png") também seria ignorado; se precisar, git add -f.
 * 2
 * 2.*
+
+# Pasta de arquivos pessoais (currículos em PDF): o repositório é público, nada daqui vai para o git
+Claude outputs/
