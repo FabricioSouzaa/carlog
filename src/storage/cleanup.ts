@@ -28,3 +28,15 @@ export async function cleanupOnError(op: Promise<unknown>, cleanup: () => Promis
     throw e
   }
 }
+
+/**
+ * Insert repetido de propósito: o formulário reenvia o MESMO id depois de uma falha de rede, e a primeira tentativa pode ter
+ * gravado (só a resposta se perdeu). Nesse caso o banco responde "chave duplicada" (23505): já está salvo, então vale como sucesso.
+ */
+export async function insertOnce(op: Promise<unknown>): Promise<void> {
+  try {
+    await op
+  } catch (e) {
+    if ((e as { code?: unknown } | null)?.code !== '23505') throw e
+  }
+}

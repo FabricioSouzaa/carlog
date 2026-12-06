@@ -27,12 +27,15 @@ interface Props {
   /** Há um planejado ligado a este gasto: ele vai junto se o carro mudar. */
   hasPlanned?: boolean
   initial?: Partial<ExpenseInput>
-  onSubmit: (input: ExpenseInput) => void
+  /** Devolve a gravação: o formulário só fecha quando ela dá certo; se falhar, fica aberto com o que foi digitado. */
+  onSubmit: (input: ExpenseInput) => Promise<void> | void
   onClose: () => void
 }
 
 export function ExpenseForm({ title, submitLabel = 'Salvar', categories, cars, hasPlanned, initial, onSubmit, onClose }: Props) {
   const [carId, setCarId] = useState(initial?.carId ?? '')
+  // o mesmo id a cada tentativa de salvar: reenviar depois de uma falha de rede não duplica o gasto
+  const [draftId] = useState(newId)
   const [description, setDescription] = useState(initial?.description ?? '')
   const [amount, setAmount] = useState(initial?.amount != null ? String(initial.amount).replace('.', ',') : '')
   const [date, setDate] = useState(initial?.date ?? todayISO())
@@ -102,17 +105,25 @@ export function ExpenseForm({ title, submitLabel = 'Salvar', categories, cars, h
       return setError('Não foi possível enviar as fotos. Verifique a conexão, ou remova-as e tente de novo.')
     }
     const attachments = [...kept, ...added.map((p) => p.id)]
-    onSubmit({
-      description: description.trim(),
-      amount: value,
-      date,
-      categoryId,
-      type,
-      odometer: km,
-      notes: notes.trim() || undefined,
-      attachments: attachments.length > 0 ? attachments : undefined,
-      carId: cars ? carId : undefined,
-    })
+    setError('')
+    try {
+      await onSubmit({
+        id: draftId,
+        description: description.trim(),
+        amount: value,
+        date,
+        categoryId,
+        type,
+        odometer: km,
+        notes: notes.trim() || undefined,
+        attachments: attachments.length > 0 ? attachments : undefined,
+        carId: cars ? carId : undefined,
+      })
+    } catch {
+      // nada foi perdido: o formulário e as fotos continuam aqui para tentar de novo
+      setBusy(false)
+      return setError('Não foi possível salvar agora. Verifique a conexão e toque em salvar de novo: o que você digitou foi mantido.')
+    }
     // as fotos removidas na edição são apagadas por useData.updateExpense, só depois de o banco confirmar
     onClose()
   }
