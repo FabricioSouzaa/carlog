@@ -112,7 +112,7 @@ export default function App() {
   }
   if (recovering) {
     return (
-      <ErrorBoundary message={SCREEN_ERROR}>
+      <ErrorBoundary message={SCREEN_ERROR} scheme="system">
         <Suspense fallback={<Loading />}>
           <ResetPassword onDone={finishRecovery} />
         </Suspense>

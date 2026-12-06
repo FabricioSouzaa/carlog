@@ -13,7 +13,7 @@ export function Login({ notice = null, onBack }: { notice?: string | null; onBac
   const [showPassword, setShowPassword] = useState(false)
   const [busy, setBusy] = useState(false)
   const [message, setMessage, messageKey] = useFormError(notice ?? '')
-  const [info, setInfo] = useState('')
+  const [info, setInfo, infoKey] = useFormError()
   const [wrongPassword, setWrongPassword] = useState(false) // errou a senha ao menos uma vez: só então oferece "Esqueci minha senha"
   const [cooling, setCooling] = useState(false) // botão de recuperação travado por 60 s depois de um envio (só nesta tela; o Supabase também limita no servidor)
 
@@ -101,7 +101,7 @@ export function Login({ notice = null, onBack }: { notice?: string | null; onBac
                 </button>
               </div>
             </div>
-            {info && <Notice tone="ok" scheme="system">{info}</Notice>}
+            {info && <Notice key={infoKey} tone="ok" scheme="system">{info}</Notice>}
             {message && <Notice key={messageKey} tone="error" scheme="system">{message}</Notice>}
             <button type="submit" className="btn-primary w-full !py-3 !text-base !font-semibold" disabled={busy}>
               {busy ? 'Aguarde…' : 'Entrar'}

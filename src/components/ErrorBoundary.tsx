@@ -27,7 +27,7 @@ export class ErrorBoundary extends Component<Props, { failed: boolean }> {
   render() {
     if (!this.state.failed) return this.props.children
     return (
-      <Notice tone="error" scheme={this.props.scheme} action={{ label: 'Recarregar', onClick: () => window.location.reload() }}>
+      <Notice tone="error" scheme={this.props.scheme} scroll={false} action={{ label: 'Recarregar', onClick: () => window.location.reload() }}>
         {this.props.message}
       </Notice>
     )

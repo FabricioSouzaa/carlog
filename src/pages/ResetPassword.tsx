@@ -7,7 +7,7 @@ export function ResetPassword({ onDone }: { onDone: () => void }) {
       <h1 className="mb-1 text-2xl font-bold">Criar nova senha</h1>
       <p className="muted mb-6">Defina a senha que você vai usar para entrar no app.</p>
       <div className="card">
-        <PasswordForm onSuccess={onDone} onCancel={onDone} cancelLabel="Agora não" />
+        <PasswordForm onSuccess={onDone} onCancel={onDone} cancelLabel="Agora não" scheme="system" />
       </div>
     </main>
   )

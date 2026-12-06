@@ -20,18 +20,24 @@ export function Notice({
   tone,
   scheme = 'app',
   action,
+  scroll = true,
   children,
 }: {
   tone: 'ok' | 'error'
   scheme?: 'app' | 'system'
   action?: { label: string; onClick: () => void }
+  /** Rola até o aviso ao aparecer (padrão). Desligue para avisos de uma parte da tela que falhou, para não puxar a página. */
+  scroll?: boolean
   children: ReactNode
 }) {
   const error = tone === 'error'
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
+    if (!scroll) return
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
     ref.current?.scrollIntoView({ block: 'nearest', behavior: reduced ? 'auto' : 'smooth' })
+  // roda só ao aparecer: um aviso novo remonta (troca de `key`)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   return (
     <div
